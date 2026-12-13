@@ -1,0 +1,480 @@
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ShieldCheck, KeyRound, Lock, UserPlus, LogIn, CheckCircle2, AlertCircle, Zap } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+
+export default function LoginPage() {
+  const { login, verifyMfa, register } = useAuth();
+  const navigate = useNavigate();
+
+  const [mode, setMode] = useState('login'); // 'login' | 'register' | 'mfa'
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+
+  // Login form
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+
+  // MFA challenge state
+  const [challengeToken, setChallengeToken] = useState('');
+  const [simulatedOtp, setSimulatedOtp] = useState('');
+  const [otpInput, setOtpInput] = useState('');
+
+  // Register form
+  const [regForm, setRegForm] = useState({
+    fullName: '',
+    email: '',
+    password: '',
+    phone: '',
+    role: 'SUPER_ADMIN',
+    institutionId: '',
+    apaarId: '',
+    organizationName: '',
+  });
+
+  const handleLoginSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccessMsg('');
+    setLoading(true);
+    try {
+      const result = await login(email, password);
+      if (result.mfaRequired) {
+        setChallengeToken(result.challengeToken);
+        setSimulatedOtp(result.simulatedOtp || '');
+        setOtpInput(result.simulatedOtp || '');
+        setMode('mfa');
+      } else {
+        navigate('/workspace');
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || 'Authentication failed. Check your credentials.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleMfaSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      await verifyMfa(challengeToken, otpInput);
+      navigate('/workspace');
+    } catch (err) {
+      setError(err.response?.data?.message || 'OTP verification failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRegisterSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setSuccessMsg('');
+    setLoading(true);
+    try {
+      const payload = {
+        fullName: regForm.fullName,
+        email: regForm.email,
+        password: regForm.password,
+        phone: regForm.phone || null,
+        role: regForm.role,
+        institutionId:
+          regForm.role === 'COLLEGE_ADMINISTRATION' && regForm.institutionId
+            ? regForm.institutionId
+            : null,
+        apaarId: regForm.apaarId || null,
+        organizationName: regForm.organizationName || null,
+      };
+      await register(payload);
+      setSuccessMsg('Account registered with AES-256-GCM encrypted PII. You can now sign in.');
+      setEmail(regForm.email);
+      setPassword(regForm.password);
+      setMode('login');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Registration failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const generateSampleUuid = () => {
+    if (crypto.randomUUID) {
+      setRegForm((prev) => ({ ...prev, institutionId: crypto.randomUUID() }));
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen bg-gradient-to-br from-aicte-navy via-slate-900 to-blue-950">
+      {/* Left branding panel */}
+      <div className="hidden w-1/2 flex-col justify-between p-12 text-white lg:flex">
+        <div>
+          <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-orange-300 ring-1 ring-white/20">
+            <ShieldCheck className="h-4 w-4" />
+            AICTE Problem Statement 26263
+          </div>
+          <h1 className="mt-6 text-4xl font-extrabold leading-tight">
+            APAAR ID-Based Student Data Management & Verification Platform
+          </h1>
+          <p className="mt-4 max-w-xl text-base text-slate-300">
+            Unified regulatory infrastructure for AICTE institutions, students, and employers.
+            Protected by AES-256-GCM field-level encryption, deterministic blind indexing,
+            multi-factor authentication, and a tamper-evident SHA-256 hash-chained audit ledger.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div className="rounded-xl bg-white/5 p-4 ring-1 ring-white/10">
+            <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
+              PII Protection
+            </p>
+            <p className="mt-1 text-sm font-medium text-white">
+              AES-256-GCM + HMAC-SHA256 Blind Indexes
+            </p>
+          </div>
+          <div className="rounded-xl bg-white/5 p-4 ring-1 ring-white/10">
+            <p className="text-xs font-semibold uppercase tracking-wider text-orange-300">
+              Auditability
+            </p>
+            <p className="mt-1 text-sm font-medium text-white">
+              Append-Only SHA-256 Hash-Chained Logs
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Right auth card */}
+      <div className="flex w-full items-center justify-center p-6 lg:w-1/2">
+        <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-2xl">
+          <div className="mb-6 flex items-center justify-between border-b border-slate-200 pb-4">
+            <div>
+              <h2 className="text-xl font-bold text-slate-900">
+                {mode === 'login' && 'Platform Sign In'}
+                {mode === 'mfa' && 'Multi-Factor Verification'}
+                {mode === 'register' && 'Register Account'}
+              </h2>
+              <p className="text-xs text-slate-500">
+                {mode === 'mfa'
+                  ? 'Enter the 6-digit OTP issued for your administrative role'
+                  : 'Role-Based Access Control (RBAC) & Tenant Isolation'}
+              </p>
+            </div>
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-aicte-blue">
+              {mode === 'mfa' ? <KeyRound className="h-5 w-5" /> : <Lock className="h-5 w-5" />}
+            </div>
+          </div>
+
+          {mode !== 'mfa' && (
+            <div className="mb-6 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setError('');
+                }}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
+                  mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                }`}
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('register');
+                  setError('');
+                }}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
+                  mode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                }`}
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                Register
+              </button>
+            </div>
+          )}
+
+          {error && (
+            <div className="mb-4 flex items-start gap-2 rounded-lg bg-red-50 p-3 text-xs text-red-700 ring-1 ring-red-200">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {successMsg && (
+            <div className="mb-4 flex items-start gap-2 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-700 ring-1 ring-emerald-200">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{successMsg}</span>
+            </div>
+          )}
+
+          {mode === 'login' && (
+            <form onSubmit={handleLoginSubmit} className="space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Official Email Address
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="admin@aicte-india.org"
+                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-aicte-blue focus:outline-none focus:ring-2 focus:ring-blue-100"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-aicte-blue focus:outline-none focus:ring-2 focus:ring-blue-100"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full rounded-lg bg-aicte-navy py-2.5 text-sm font-semibold text-white transition hover:bg-blue-900 disabled:opacity-60"
+              >
+                {loading ? 'Authenticating...' : 'Continue to Portal'}
+              </button>
+
+              <div className="mt-4 rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200">
+                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Demo Seeded Accounts (Click to Fill)
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[
+                    { label: 'SUPER_ADMIN', email: 'bureau@aicte-india.org', pass: 'Admin@1234' },
+                    { label: 'COLLEGE (COEP)', email: 'nodal.coep@aicte-india.org', pass: 'College@1234' },
+                    { label: 'STUDENT (Aarav)', email: 'aarav.sharma@student.edu', pass: 'Student@1234' },
+                    { label: 'VERIFIER (Infosys)', email: 'verifier@infosys-bgv.com', pass: 'Verifier@1234' },
+                  ].map((demo) => (
+                    <button
+                      key={demo.label}
+                      type="button"
+                      onClick={() => {
+                        setEmail(demo.email);
+                        setPassword(demo.pass);
+                      }}
+                      className="rounded border border-slate-200 bg-white px-2 py-1.5 text-left text-[11px] font-semibold text-slate-700 hover:bg-blue-50"
+                    >
+                      {demo.label}
+                    </button>
+                  ))}
+                </div>
+                <Link
+                  to="/verify"
+                  className="mt-2.5 flex items-center justify-center gap-1.5 rounded-lg bg-emerald-50 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100"
+                >
+                  <Zap className="h-3.5 w-3.5" /> Open Public Verification Portal (/verify)
+                </Link>
+              </div>
+            </form>
+          )}
+
+          {mode === 'mfa' && (
+            <form onSubmit={handleMfaSubmit} className="space-y-4">
+              {simulatedOtp && (
+                <div className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800 ring-1 ring-amber-200">
+                  <p className="font-semibold">Simulated Local Dev MFA OTP:</p>
+                  <p className="mt-1 font-mono text-lg font-bold tracking-widest text-amber-900">
+                    {simulatedOtp}
+                  </p>
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  6-Digit MFA OTP Code
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={6}
+                  pattern="\d{6}"
+                  value={otpInput}
+                  onChange={(e) => setOtpInput(e.target.value)}
+                  placeholder="123456"
+                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-center font-mono text-lg tracking-widest focus:border-aicte-blue focus:outline-none focus:ring-2 focus:ring-blue-100"
+                />
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode('login');
+                    setError('');
+                  }}
+                  className="w-1/3 rounded-lg border border-slate-300 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Back
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-2/3 rounded-lg bg-aicte-emerald py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+                >
+                  {loading ? 'Verifying...' : 'Verify OTP & Sign In'}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {mode === 'register' && (
+            <form onSubmit={handleRegisterSubmit} className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  Full Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={regForm.fullName}
+                  onChange={(e) => setRegForm({ ...regForm, fullName: e.target.value })}
+                  placeholder="Dr. Ananya Sharma"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-aicte-blue focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Email
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={regForm.email}
+                    onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
+                    placeholder="user@institute.edu"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-aicte-blue focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Phone
+                  </label>
+                  <input
+                    type="text"
+                    value={regForm.phone}
+                    onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
+                    placeholder="+919876543210"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-aicte-blue focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Role
+                  </label>
+                  <select
+                    value={regForm.role}
+                    onChange={(e) => setRegForm({ ...regForm, role: e.target.value })}
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-aicte-blue focus:outline-none"
+                  >
+                    <option value="SUPER_ADMIN">SUPER_ADMIN (MFA)</option>
+                    <option value="COLLEGE_ADMINISTRATION">COLLEGE_ADMINISTRATION (MFA)</option>
+                    <option value="STUDENT">STUDENT</option>
+                    <option value="EXTERNAL_VERIFIER">EXTERNAL_VERIFIER</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Password (min 8)
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={regForm.password}
+                    onChange={(e) => setRegForm({ ...regForm, password: e.target.value })}
+                    placeholder="••••••••"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-aicte-blue focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {regForm.role === 'COLLEGE_ADMINISTRATION' && (
+                <div>
+                  <div className="mb-1 flex items-center justify-between">
+                    <label className="text-xs font-semibold text-slate-700">
+                      Institution Tenant UUID (Required)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={generateSampleUuid}
+                      className="text-xs font-semibold text-aicte-blue hover:underline"
+                    >
+                      Generate UUID
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    required
+                    value={regForm.institutionId}
+                    onChange={(e) => setRegForm({ ...regForm, institutionId: e.target.value })}
+                    placeholder="e.g. 550e8400-e29b-41d4-a716-446655440000"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs focus:border-aicte-blue focus:outline-none"
+                  />
+                </div>
+              )}
+
+              {regForm.role === 'STUDENT' && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    12-Digit APAAR ID (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={12}
+                    value={regForm.apaarId}
+                    onChange={(e) => setRegForm({ ...regForm, apaarId: e.target.value })}
+                    placeholder="123456789012"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm focus:border-aicte-blue focus:outline-none"
+                  />
+                </div>
+              )}
+
+              {regForm.role === 'EXTERNAL_VERIFIER' && (
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    Verifier Organization Name
+                  </label>
+                  <input
+                    type="text"
+                    value={regForm.organizationName}
+                    onChange={(e) => setRegForm({ ...regForm, organizationName: e.target.value })}
+                    placeholder="TCS / Infosys Background Verification"
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-aicte-blue focus:outline-none"
+                  />
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full rounded-lg bg-aicte-blue py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
+              >
+                {loading ? 'Registering...' : 'Create Encrypted Account'}
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

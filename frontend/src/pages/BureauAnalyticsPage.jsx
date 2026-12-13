@@ -1,0 +1,290 @@
+import { useEffect, useState } from 'react';
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+} from 'recharts';
+import { ShieldAlert, Download, Radar, CheckCircle2 } from 'lucide-react';
+import { analyticsApi } from '../api/analyticsApi';
+import { downloadBlob } from '../utils/downloadBlob';
+
+export default function BureauAnalyticsPage() {
+  const [bureau, setBureau] = useState(null);
+  const [error, setError] = useState('');
+  const [scanning, setScanning] = useState(false);
+
+  const loadBureau = async () => {
+    setError('');
+    try {
+      const res = await analyticsApi.getBureauDashboard('2026-27');
+      setBureau(res.data);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to load AICTE Bureau dashboard');
+    }
+  };
+
+  useEffect(() => {
+    loadBureau();
+  }, []);
+
+  const handleAnomalyScan = async () => {
+    setScanning(true);
+    try {
+      await analyticsApi.runAnomalyScan('2026-27');
+      await loadBureau();
+    } finally {
+      setScanning(false);
+    }
+  };
+
+  const handleResolveAlert = async (id) => {
+    await analyticsApi.resolveAlert(id);
+    await loadBureau();
+  };
+
+  const handleExport = async (reportType, format) => {
+    const blob = await analyticsApi.exportReport(reportType, format, '2026-27');
+    downloadBlob(blob, `${reportType.toLowerCase()}-2026-27.${format.toLowerCase()}`);
+  };
+
+  const heatColor = (pct) => {
+    if (pct >= 80) return 'bg-emerald-100 border-emerald-300 text-emerald-900';
+    if (pct >= 50) return 'bg-blue-50 border-blue-200 text-blue-900';
+    if (pct >= 25) return 'bg-amber-50 border-amber-200 text-amber-900';
+    return 'bg-slate-100 border-slate-200 text-slate-800';
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">
+            AICTE Regulation Bureau — National Monitoring & Policy Reporting
+          </h1>
+          <p className="text-sm text-slate-500">
+            State & university intake heatmaps, Z-score enrollment spike detection, Risk Leaderboard, and regulatory exports.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          disabled={scanning}
+          onClick={handleAnomalyScan}
+          className="inline-flex items-center gap-2 rounded-lg bg-aicte-saffron px-4 py-2 text-xs font-semibold text-white shadow hover:bg-orange-700 disabled:opacity-60"
+        >
+          <Radar className="h-4 w-4" />
+          {scanning ? 'Scanning Z-Scores...' : 'Run Z-Score Anomaly Scan'}
+        </button>
+      </div>
+
+      {error && (
+        <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700 ring-1 ring-red-200">{error}</div>
+      )}
+
+      {bureau && (
+        <>
+          {/* National KPIs */}
+          <div className="grid gap-4 md:grid-cols-5">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <p className="text-xs text-slate-500">Institutions / Programs</p>
+              <p className="mt-1 text-xl font-bold text-slate-900">
+                {bureau.totalInstitutions} / {bureau.totalPrograms}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <p className="text-xs text-slate-500">Verified / Sanctioned</p>
+              <p className="mt-1 text-xl font-bold text-aicte-blue">
+                {bureau.totalVerifiedAdmissions} / {bureau.totalSanctionedSeats}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <p className="text-xs text-slate-500">National Fill Rate</p>
+              <p className="mt-1 text-xl font-bold text-emerald-700">{bureau.nationalFillRatePercent}%</p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <p className="text-xs text-slate-500">Pending / Quarantined</p>
+              <p className="mt-1 text-xl font-bold text-amber-700">
+                {bureau.pendingApprovals} / {bureau.quarantinedRecords}
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <p className="text-xs text-slate-500">Transferred / Dropped</p>
+              <p className="mt-1 text-xl font-bold text-slate-700">
+                {bureau.transferredCount} / {bureau.droppedOutCount}
+              </p>
+            </div>
+          </div>
+
+          {/* State Compliance Heatmap */}
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 className="mb-3 text-sm font-bold text-slate-900">
+              State-Wise Intake vs. Verified Admissions Heatmap
+            </h2>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {bureau.stateHeatmap.map((s) => (
+                <div key={s.state} className={`rounded-xl border p-4 ${heatColor(s.fillRatePercent)}`}>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-bold">{s.state}</span>
+                    <span className="font-mono text-xs font-bold">{s.fillRatePercent}%</span>
+                  </div>
+                  <p className="mt-1 text-xs">
+                    Verified: <strong>{s.verifiedAdmissions}</strong> / Sanctioned:{' '}
+                    <strong>{s.sanctionedSeats}</strong>
+                  </p>
+                  <p className="text-[11px] opacity-80">{s.institutionCount} AICTE Institution(s)</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Charts */}
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 className="mb-4 text-sm font-bold text-slate-900">State Intake vs Verified Admissions</h3>
+              <div className="h-72">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={bureau.stateHeatmap}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="state" tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 11 }} />
+                    <Tooltip />
+                    <Legend />
+                    <Bar dataKey="sanctionedSeats" name="Sanctioned" fill="#94A3B8" />
+                    <Bar dataKey="verifiedAdmissions" name="Verified" fill="#059669" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 className="mb-4 text-sm font-bold text-slate-900">National Quota Utilization</h3>
+              <div className="h-72">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={bureau.quotaUtilization}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="quotaType" tick={{ fontSize: 11 }} />
+                    <YAxis tick={{ fontSize: 11 }} />
+                    <Tooltip />
+                    <Legend />
+                    <Bar dataKey="sanctionedSeats" name="Sanctioned" fill="#CBD5E1" />
+                    <Bar dataKey="filledSeats" name="Filled" fill="#EA580C" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </div>
+
+          {/* Anomaly Alerts & Risk Leaderboard */}
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900">
+                <ShieldAlert className="h-4 w-4 text-red-600" />
+                Statistical Anomaly Alerts (Z-Score & Rejection Rate)
+              </h3>
+              <div className="space-y-2.5">
+                {bureau.anomalyAlerts.length === 0 ? (
+                  <p className="text-xs text-slate-500">No anomalies detected.</p>
+                ) : (
+                  bureau.anomalyAlerts.map((a) => (
+                    <div key={a.id} className="rounded-lg border border-slate-200 p-3 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-slate-900">{a.institutionName}</span>
+                        <span
+                          className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                            a.resolved
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : a.severity === 'CRITICAL' || a.severity === 'HIGH'
+                              ? 'bg-red-50 text-red-700'
+                              : 'bg-amber-50 text-amber-800'
+                          }`}
+                        >
+                          {a.resolved ? 'RESOLVED' : a.severity}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-slate-700">{a.description}</p>
+                      {!a.resolved && (
+                        <button
+                          type="button"
+                          onClick={() => handleResolveAlert(a.id)}
+                          className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 hover:underline"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Mark Resolved
+                        </button>
+                      )}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 className="mb-3 text-sm font-bold text-slate-900">Institution Risk Score Leaderboard</h3>
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+                  <thead className="bg-slate-50 font-semibold text-slate-600">
+                    <tr>
+                      <th className="px-3 py-2">Institution</th>
+                      <th className="px-3 py-2">Verified</th>
+                      <th className="px-3 py-2">Z-Score</th>
+                      <th className="px-3 py-2">Risk Score</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {bureau.institutionRiskLeaderboard.map((item) => (
+                      <tr key={item.institutionId}>
+                        <td className="px-3 py-2">
+                          <p className="font-semibold text-slate-900">{item.institutionName}</p>
+                          <p className="text-[11px] text-slate-500">{item.state}</p>
+                        </td>
+                        <td className="px-3 py-2 font-mono">{item.verifiedAdmissions}</td>
+                        <td className="px-3 py-2 font-mono">{item.zScore}</td>
+                        <td className="px-3 py-2 font-bold">
+                          {item.riskScore} ({item.riskBand})
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          {/* Regulatory Policy Report Export Bar */}
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 className="mb-3 text-sm font-bold text-slate-900">
+              Parameterized Policy & Regulatory Reports (NBA / NAAC / MoE)
+            </h3>
+            <div className="grid gap-3 md:grid-cols-3">
+              {[
+                { type: 'INTAKE_COMPLIANCE', title: 'AICTE Intake vs. Admission Compliance' },
+                { type: 'QUOTA_UTILIZATION', title: 'Supernumerary & Foreign Quota Utilization' },
+                { type: 'ANOMALY_AUDIT', title: 'Validation Anomaly & Duplicate Audit' },
+              ].map((rep) => (
+                <div key={rep.type} className="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200">
+                  <p className="text-xs font-bold text-slate-900">{rep.title}</p>
+                  <div className="mt-2.5 flex gap-2">
+                    {['PDF', 'XLSX', 'CSV'].map((fmt) => (
+                      <button
+                        key={fmt}
+                        type="button"
+                        onClick={() => handleExport(rep.type, fmt)}
+                        className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                      >
+                        <Download className="h-3 w-3" /> {fmt}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

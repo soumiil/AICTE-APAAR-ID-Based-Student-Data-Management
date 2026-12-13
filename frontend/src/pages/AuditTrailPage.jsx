@@ -1,0 +1,282 @@
+import { useEffect, useState } from 'react';
+import {
+  ShieldCheck,
+  AlertTriangle,
+  RefreshCw,
+  CheckCircle2,
+  Link2,
+  Filter,
+} from 'lucide-react';
+import { auditApi } from '../api/auditApi';
+import { useAuth } from '../context/AuthContext';
+
+export default function AuditTrailPage() {
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+
+  const [logs, setLogs] = useState([]);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+  const [actionFilter, setActionFilter] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const [verifying, setVerifying] = useState(false);
+  const [verificationResult, setVerificationResult] = useState(null);
+
+  const fetchLogs = async (targetPage = page, targetAction = actionFilter) => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = isSuperAdmin
+        ? await auditApi.getAllLogs({ actionType: targetAction, page: targetPage, size: 15 })
+        : await auditApi.getInstitutionLogs({
+            institutionId: user?.institutionId,
+            page: targetPage,
+            size: 15,
+          });
+      setLogs(res.data?.content || []);
+      setTotalPages(res.data?.totalPages || 0);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to load audit logs');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchLogs(0, '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.role]);
+
+  const handleVerifyChain = async () => {
+    setVerifying(true);
+    setError('');
+    try {
+      const res = await auditApi.verifyChain();
+      setVerificationResult(res.data);
+      fetchLogs(page, actionFilter);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Chain verification failed');
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const handleFilterSubmit = (e) => {
+    e.preventDefault();
+    setPage(0);
+    fetchLogs(0, actionFilter);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">
+            Immutable SHA-256 Hash-Chained Audit Ledger
+          </h1>
+          <p className="text-sm text-slate-500">
+            Every record links to its predecessor via{' '}
+            <code className="rounded bg-slate-200 px-1.5 py-0.5 text-xs">
+              SHA-256(previous_hash | canonical_fields)
+            </code>
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => fetchLogs(page, actionFilter)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Refresh
+          </button>
+
+          {isSuperAdmin && (
+            <button
+              type="button"
+              disabled={verifying}
+              onClick={handleVerifyChain}
+              className="inline-flex items-center gap-2 rounded-lg bg-aicte-emerald px-4 py-2 text-xs font-semibold text-white shadow hover:bg-emerald-700 disabled:opacity-60"
+            >
+              <ShieldCheck className="h-4 w-4" />
+              {verifying ? 'Verifying Chain...' : 'Verify Hash Chain Integrity'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {verificationResult && (
+        <div
+          className={`flex items-start gap-3 rounded-xl p-4 ring-1 ${
+            verificationResult.intact
+              ? 'bg-emerald-50 text-emerald-900 ring-emerald-200'
+              : 'bg-red-50 text-red-900 ring-red-200'
+          }`}
+        >
+          {verificationResult.intact ? (
+            <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+          ) : (
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+          )}
+          <div className="text-sm">
+            <p className="font-bold">
+              {verificationResult.intact
+                ? 'Hash Chain Integrity Verified'
+                : `Tampering / Break Detected at Sequence #${verificationResult.brokenAtSequence}`}
+            </p>
+            <p className="mt-0.5 text-xs">
+              {verificationResult.message} (Range: #{verificationResult.fromSequence} to #
+              {verificationResult.toSequence})
+            </p>
+          </div>
+        </div>
+      )}
+
+      {isSuperAdmin && (
+        <form onSubmit={handleFilterSubmit} className="flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[240px] max-w-sm">
+            <Filter className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <input
+              type="text"
+              value={actionFilter}
+              onChange={(e) => setActionFilter(e.target.value)}
+              placeholder="Filter by actionType (e.g. MFA_VERIFIED_LOGIN)"
+              className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs focus:border-aicte-blue focus:outline-none"
+            />
+          </div>
+          <button
+            type="submit"
+            className="rounded-lg bg-aicte-navy px-4 py-2 text-xs font-semibold text-white hover:bg-blue-900"
+          >
+            Apply Filter
+          </button>
+          {actionFilter && (
+            <button
+              type="button"
+              onClick={() => {
+                setActionFilter('');
+                setPage(0);
+                fetchLogs(0, '');
+              }}
+              className="text-xs font-semibold text-slate-600 hover:underline"
+            >
+              Clear
+            </button>
+          )}
+        </form>
+      )}
+
+      {error && (
+        <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700 ring-1 ring-red-200">
+          {error}
+        </div>
+      )}
+
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <thead className="bg-slate-50 font-semibold uppercase tracking-wider text-slate-600">
+              <tr>
+                <th className="px-4 py-3">Seq #</th>
+                <th className="px-4 py-3">Timestamp</th>
+                <th className="px-4 py-3">Action</th>
+                <th className="px-4 py-3">Actor / Role</th>
+                <th className="px-4 py-3">Entity</th>
+                <th className="px-4 py-3">Summary</th>
+                <th className="px-4 py-3">Hash Chain Link</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                    Loading immutable audit ledger...
+                  </td>
+                </tr>
+              ) : logs.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                    No audit records found.
+                  </td>
+                </tr>
+              ) : (
+                logs.map((entry) => (
+                  <tr key={entry.id} className="hover:bg-slate-50/70">
+                    <td className="px-4 py-3 font-mono font-bold text-slate-900">
+                      #{entry.sequenceNumber}
+                    </td>
+                    <td className="whitespace-nowrap px-4 py-3 text-slate-600">
+                      {new Date(entry.timestamp).toLocaleString()}
+                    </td>
+                    <td className="px-4 py-3">
+                      <span className="inline-flex rounded-md bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-aicte-blue">
+                        {entry.actionType}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="font-medium text-slate-800">{entry.actorEmail || 'SYSTEM'}</p>
+                      <p className="text-[11px] text-slate-500">{entry.actorRole}</p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <p className="font-semibold text-slate-700">{entry.entityType}</p>
+                      <p className="max-w-[130px] truncate font-mono text-[11px] text-slate-500">
+                        {entry.entityId}
+                      </p>
+                    </td>
+                    <td className="max-w-xs px-4 py-3 text-slate-700">{entry.payloadSummary}</td>
+                    <td className="px-4 py-3 font-mono text-[10px] text-slate-500">
+                      <div className="flex items-center gap-1 text-slate-400">
+                        <Link2 className="h-3 w-3" />
+                        <span>prev: {entry.previousHash?.slice(0, 12)}…</span>
+                      </div>
+                      <div className="font-semibold text-emerald-700">
+                        curr: {entry.currentHash?.slice(0, 12)}…
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs">
+            <span className="text-slate-600">
+              Page {page + 1} of {totalPages}
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={page === 0}
+                onClick={() => {
+                  const prev = page - 1;
+                  setPage(prev);
+                  fetchLogs(prev, actionFilter);
+                }}
+                className="rounded border border-slate-300 bg-white px-3 py-1 font-semibold text-slate-700 disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                disabled={page + 1 >= totalPages}
+                onClick={() => {
+                  const next = page + 1;
+                  setPage(next);
+                  fetchLogs(next, actionFilter);
+                }}
+                className="rounded border border-slate-300 bg-white px-3 py-1 font-semibold text-slate-700 disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
