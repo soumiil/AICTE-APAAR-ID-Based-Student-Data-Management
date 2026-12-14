@@ -11,7 +11,7 @@ export default function InstitutionsPage() {
   const [selectedInstId, setSelectedInstId] = useState('');
   const [programs, setPrograms] = useState([]);
   const [syncResult, setSyncResult] = useState(null);
-  const [apaarInput, setApaarInput] = useState('100000000018');
+  const [apaarInput, setApaarInput] = useState('100000000016');
   const [apaarResult, setApaarResult] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -330,7 +330,7 @@ export default function InstitutionsPage() {
           <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
             <h3 className="text-sm font-bold text-slate-900">APAAR / ABC Registry Adapter Test</h3>
             <p className="mt-0.5 text-xs text-slate-500">
-              12-digit Luhn checksum + synthetic registry verification (e.g. 100000000018)
+              12-digit Luhn checksum + synthetic registry verification (e.g. 100000000016)
             </p>
             <form onSubmit={handleApaarLookup} className="mt-3 flex gap-2">
               <input

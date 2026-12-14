@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 
 export default function VerificationPortalPage() {
   const { isAuthenticated } = useAuth();
-  const [lookupKey, setLookupKey] = useState('100000000018');
+  const [lookupKey, setLookupKey] = useState('100000000016');
   const [consentToken, setConsentToken] = useState('');
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -62,7 +62,7 @@ export default function VerificationPortalPage() {
               required
               value={lookupKey}
               onChange={(e) => setLookupKey(e.target.value)}
-              placeholder="e.g. 100000000018 or AICTE-APAAR|HASH:..."
+              placeholder="e.g. 100000000016 or AICTE-APAAR|HASH:..."
               className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 font-mono text-xs focus:border-aicte-blue focus:outline-none"
             />
           </div>

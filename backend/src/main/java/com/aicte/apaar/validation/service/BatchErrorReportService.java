@@ -24,7 +24,7 @@ public class BatchErrorReportService {
 
     private static final String[] SAMPLE_ROW = {
             "BTECH-CSE", "2026-27", "GENERAL", "26CSE001",
-            "100000000018", "Aarav Sharma", "2005-04-15", "MALE",
+            "100000000016", "Aarav Sharma", "2005-04-15", "MALE",
             "aarav.sharma@student.edu", "+919876500001", "Pune, Maharashtra", "Maharashtra", "INDIAN"
     };
 
