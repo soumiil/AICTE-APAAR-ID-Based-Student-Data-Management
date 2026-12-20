@@ -15,6 +15,7 @@ export default function LoginPage() {
   // Login form
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   // MFA challenge state
   const [challengeToken, setChallengeToken] = useState('');
@@ -174,9 +175,8 @@ export default function LoginPage() {
                   setMode('login');
                   setError('');
                 }}
-                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
-                  mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-                }`}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                  }`}
               >
                 <LogIn className="h-3.5 w-3.5" />
                 Sign In
@@ -187,9 +187,8 @@ export default function LoginPage() {
                   setMode('register');
                   setError('');
                 }}
-                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
-                  mode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-                }`}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${mode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                  }`}
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 Register
@@ -232,7 +231,7 @@ export default function LoginPage() {
                   Password
                 </label>
                 <input
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -240,6 +239,13 @@ export default function LoginPage() {
                   className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-aicte-blue focus:outline-none focus:ring-2 focus:ring-blue-100"
                 />
               </div>
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="mt-2 text-xs font-semibold text-blue-600 hover:underline"
+              >
+                {showPassword ? "Hide Password" : "Show Password"}
+              </button>
 
               <button
                 type="submit"
