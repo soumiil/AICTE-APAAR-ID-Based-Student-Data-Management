@@ -31,7 +31,9 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
 @Service
@@ -39,6 +41,10 @@ import java.util.UUID;
 public class AuthService {
 
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final int MAX_LOGIN_ATTEMPTS = 5;
+    private static final long LOCKOUT_SECONDS = 60;
+
+    private final Map<String, FailedLoginState> failedLoginAttempts = new ConcurrentHashMap<>();
 
     private final UserRepository userRepository;
     private final MfaChallengeRepository mfaChallengeRepository;
@@ -118,6 +124,7 @@ public class AuthService {
     @Transactional
     public LoginResponse login(LoginRequest request) {
         String normalizedEmail = request.getEmail().trim().toLowerCase(Locale.ROOT);
+        checkLoginLockout(normalizedEmail);
         String emailBlindIdx = blindIndexService.computeEmailIndex(normalizedEmail);
 
         User user = userRepository.findByEmailBlindIndex(emailBlindIdx)
@@ -143,7 +150,9 @@ public class AuthService {
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(normalizedEmail, request.getPassword())
             );
+            failedLoginAttempts.remove(normalizedEmail);
         } catch (Exception ex) {
+            recordFailedLoginAttempt(normalizedEmail);
             auditLogService.record(
                     user.getId(),
                     user.getEmail(),
@@ -337,6 +346,34 @@ public class AuthService {
             return null;
         }
         return "XXXXXXXX" + apaarId.substring(apaarId.length() - 4);
+    }
+
+    private void checkLoginLockout(String normalizedEmail) {
+        FailedLoginState state = failedLoginAttempts.get(normalizedEmail);
+        if (state == null || state.lockedUntil == null) {
+            return;
+        }
+        Instant now = Instant.now();
+        if (now.isBefore(state.lockedUntil)) {
+            long remainingSeconds = Math.max(1, state.lockedUntil.getEpochSecond() - now.getEpochSecond());
+            throw new UnauthorizedException(
+                    "Too many failed login attempts. Please try again in " + remainingSeconds + " seconds."
+            );
+        }
+        failedLoginAttempts.remove(normalizedEmail);
+    }
+
+    private void recordFailedLoginAttempt(String normalizedEmail) {
+        failedLoginAttempts.compute(normalizedEmail, (key, existing) -> {
+            int nextAttempts = (existing == null ? 0 : existing.attempts) + 1;
+            Instant lockedUntil = nextAttempts >= MAX_LOGIN_ATTEMPTS
+                    ? Instant.now().plusSeconds(LOCKOUT_SECONDS)
+                    : null;
+            return new FailedLoginState(nextAttempts, lockedUntil);
+        });
+    }
+
+    private record FailedLoginState(int attempts, Instant lockedUntil) {
     }
 
     private static String sha256Hex(String raw) {

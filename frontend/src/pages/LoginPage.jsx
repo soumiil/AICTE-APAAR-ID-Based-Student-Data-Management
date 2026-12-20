@@ -27,7 +27,7 @@ export default function LoginPage() {
     email: '',
     password: '',
     phone: '',
-    role: 'SUPER_ADMIN',
+    role: 'STUDENT',
     institutionId: '',
     apaarId: '',
     organizationName: '',
@@ -73,6 +73,14 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
     setSuccessMsg('');
+    if (regForm.password.length < 8) {
+      setError('Password must be at least 8 characters long.');
+      return;
+    }
+    if (regForm.apaarId && !/^\d{12}$/.test(regForm.apaarId.trim())) {
+      setError('APAAR ID must be exactly 12 digits.');
+      return;
+    }
     setLoading(true);
     try {
       const payload = {
@@ -174,9 +182,8 @@ export default function LoginPage() {
                   setMode('login');
                   setError('');
                 }}
-                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
-                  mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-                }`}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                  }`}
               >
                 <LogIn className="h-3.5 w-3.5" />
                 Sign In
@@ -187,9 +194,8 @@ export default function LoginPage() {
                   setMode('register');
                   setError('');
                 }}
-                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
-                  mode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-                }`}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${mode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+                  }`}
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 Register
