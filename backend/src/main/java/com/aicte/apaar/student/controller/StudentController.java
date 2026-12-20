@@ -95,7 +95,10 @@ public class StudentController {
             @RequestParam(required = false) String reason,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
-        return ApiResponse.ok(studentIngestionService.rejectStudent(studentId, reason, principal));
+        if (reason != null && reason.trim().length() > 500) {
+            throw new BadRequestException("Rejection reason must not exceed 500 characters");
+        }
+        return ApiResponse.ok(studentIngestionService.rejectStudent(studentId, reason != null ? reason.trim() : null, principal));
     }
 
     @PostMapping("/{studentId}/lifecycle")
