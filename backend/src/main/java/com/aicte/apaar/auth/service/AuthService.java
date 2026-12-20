@@ -356,6 +356,16 @@ public class AuthService {
         Instant now = Instant.now();
         if (now.isBefore(state.lockedUntil)) {
             long remainingSeconds = Math.max(1, state.lockedUntil.getEpochSecond() - now.getEpochSecond());
+            auditLogService.record(
+                    null,
+                    normalizedEmail,
+                    "ANONYMOUS",
+                    null,
+                    "LOGIN_LOCKED",
+                    "USER",
+                    "LOCKED",
+                    "Blocked login attempt during brute-force lockout (" + remainingSeconds + "s remaining)"
+            );
             throw new UnauthorizedException(
                     "Too many failed login attempts. Please try again in " + remainingSeconds + " seconds."
             );
