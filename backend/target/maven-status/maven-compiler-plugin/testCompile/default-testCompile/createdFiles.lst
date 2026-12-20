@@ -1,0 +1,7 @@
+com\aicte\apaar\apaar\MockApaarVerificationServiceTest.class
+com\aicte\apaar\student\StudentIngestionServiceTest.class
+com\aicte\apaar\analytics\AnalyticsAndReportingTest.class
+com\aicte\apaar\institution\InstitutionServiceTest.class
+com\aicte\apaar\auth\AuthAndJwtTest.class
+com\aicte\apaar\verification\ConsentAndVerificationExtrasTest.class
+com\aicte\apaar\web\BackendControllerSecurityTest.class

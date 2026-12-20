@@ -1,0 +1,4 @@
+-------------------------------------------------------------------------------
+Test set: com.aicte.apaar.auth.AuthAndJwtTest
+-------------------------------------------------------------------------------
+Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.907 s -- in com.aicte.apaar.auth.AuthAndJwtTest
