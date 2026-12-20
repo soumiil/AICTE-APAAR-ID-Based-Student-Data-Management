@@ -86,6 +86,12 @@
             <artifactId>commons-csv</artifactId>
             <version>${commons-csv.version}</version>
         </dependency>
+        <!-- Required by commons-csv 1.12.0 (UnsynchronizedBufferedReader); overrides poi-ooxml's older 2.16.1 -->
+        <dependency>
+            <groupId>commons-io</groupId>
+            <artifactId>commons-io</artifactId>
+            <version>2.17.0</version>
+        </dependency>
 
         <!-- Fuzzy String Matching (Jaro-Winkler / Levenshtein) -->
         <dependency>
