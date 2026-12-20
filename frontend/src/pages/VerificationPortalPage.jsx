@@ -14,11 +14,19 @@ export default function VerificationPortalPage() {
 
   const handleVerify = async (e) => {
     e.preventDefault();
-    if (!lookupKey.trim()) return;
+    const trimmedKey = lookupKey.trim();
+    if (!trimmedKey) {
+      setError('Please enter an APAAR ID, credential hash, or QR payload.');
+      return;
+    }
+    if (trimmedKey.length > 128) {
+      setError('Lookup key must not exceed 128 characters.');
+      return;
+    }
     setLoading(true);
     setError('');
     try {
-      const res = await verificationApi.verifyLookup(lookupKey, consentToken);
+      const res = await verificationApi.verifyLookup(trimmedKey, consentToken.trim());
       setResult(res.data);
     } catch (err) {
       setError(err.response?.data?.message || 'Verification lookup failed');
