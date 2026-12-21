@@ -39,7 +39,7 @@ export default function LoginPage() {
     setSuccessMsg('');
     setLoading(true);
     try {
-      const result = await login(email, password);
+      const result = await login(email.trim(), password);
       if (result.mfaRequired) {
         setChallengeToken(result.challengeToken);
         setSimulatedOtp(result.simulatedOtp || '');
@@ -76,17 +76,17 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const payload = {
-        fullName: regForm.fullName,
-        email: regForm.email,
+        fullName: regForm.fullName.trim(),
+        email: regForm.email.trim(),
         password: regForm.password,
-        phone: regForm.phone || null,
+        phone: regForm.phone ? regForm.phone.trim() : null,
         role: regForm.role,
         institutionId:
           regForm.role === 'COLLEGE_ADMINISTRATION' && regForm.institutionId
-            ? regForm.institutionId
+            ? regForm.institutionId.trim()
             : null,
-        apaarId: regForm.apaarId || null,
-        organizationName: regForm.organizationName || null,
+        apaarId: regForm.apaarId ? regForm.apaarId.trim() : null,
+        organizationName: regForm.organizationName ? regForm.organizationName.trim() : null,
       };
       await register(payload);
       setSuccessMsg('Account registered with AES-256-GCM encrypted PII. You can now sign in.');
