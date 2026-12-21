@@ -7,3 +7,85 @@
     font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   }
 }
+
+@keyframes auroraDriftOne {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(4%, 3%, 0) scale(1.06);
+  }
+}
+
+@keyframes auroraDriftTwo {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-4%, -3%, 0) scale(1.08);
+  }
+}
+
+@keyframes auroraDriftThree {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, -4%, 0) scale(1.05);
+  }
+}
+
+@keyframes loginFadeRise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.login-orb-1 {
+  animation: auroraDriftOne 22s ease-in-out infinite;
+}
+
+.login-orb-2 {
+  animation: auroraDriftTwo 28s ease-in-out infinite;
+}
+
+.login-orb-3 {
+  animation: auroraDriftThree 25s ease-in-out infinite;
+}
+
+.login-grid-overlay {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 40px 40px;
+  -webkit-mask-image: radial-gradient(ellipse 75% 75% at 50% 50%, #000 40%, transparent 100%);
+  mask-image: radial-gradient(ellipse 75% 75% at 50% 50%, #000 40%, transparent 100%);
+}
+
+.login-fade-rise {
+  animation: loginFadeRise 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.login-fade-rise-delay-1 {
+  animation: loginFadeRise 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+}
+
+.login-fade-rise-delay-2 {
+  animation: loginFadeRise 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0.18s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-orb-1,
+  .login-orb-2,
+  .login-orb-3,
+  .login-fade-rise,
+  .login-fade-rise-delay-1,
+  .login-fade-rise-delay-2 {
+    animation: none;
+  }
+}
