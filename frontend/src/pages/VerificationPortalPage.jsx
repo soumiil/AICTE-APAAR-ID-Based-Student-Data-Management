@@ -1,8 +1,25 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ShieldCheck, ShieldX, Search, Zap, ArrowLeft } from 'lucide-react';
+import { ShieldCheck, ShieldX, Search, Zap, ArrowLeft, RotateCcw } from 'lucide-react';
 import { verificationApi } from '../api/verificationApi';
 import { useAuth } from '../context/AuthContext';
+
+const ATTRIBUTE_LABELS = {
+  apaarId: 'APAAR ID',
+  rollNumber: 'Roll Number',
+  fullName: 'Full Name',
+  institutionName: 'Institution',
+  aictePermanentId: 'AICTE Permanent ID',
+  programCode: 'Program Code',
+  programName: 'Program Name',
+  academicYear: 'Academic Year',
+  quotaType: 'Quota Category',
+  enrollmentStatus: 'Enrollment Status',
+};
+
+function formatAttributeLabel(key) {
+  return ATTRIBUTE_LABELS[key] || key.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase());
+}
 
 export default function VerificationPortalPage() {
   const { isAuthenticated } = useAuth();
@@ -33,6 +50,13 @@ export default function VerificationPortalPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleReset = () => {
+    setLookupKey('');
+    setConsentToken('');
+    setResult(null);
+    setError('');
   };
 
   return (
@@ -87,14 +111,25 @@ export default function VerificationPortalPage() {
           </div>
         </div>
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="inline-flex items-center gap-2 rounded-lg bg-aicte-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-900 disabled:opacity-60"
-        >
-          <Search className="h-4 w-4" />
-          {loading ? 'Verifying JWS & Consent...' : 'Verify Academic Credential'}
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="submit"
+            disabled={loading || !lookupKey.trim()}
+            className="inline-flex items-center gap-2 rounded-lg bg-aicte-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-900 disabled:opacity-60"
+          >
+            <Search className="h-4 w-4" />
+            {loading ? 'Verifying JWS & Consent...' : 'Verify Academic Credential'}
+          </button>
+          <button
+            type="button"
+            onClick={handleReset}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+          >
+            <RotateCcw className="h-4 w-4" />
+            Clear
+          </button>
+        </div>
       </form>
 
       {error && (
@@ -158,7 +193,7 @@ export default function VerificationPortalPage() {
               <dl className="grid gap-2 text-xs sm:grid-cols-2">
                 {Object.entries(result.disclosedAttributes).map(([k, v]) => (
                   <div key={k} className="flex justify-between rounded bg-slate-50 px-3 py-2">
-                    <dt className="font-semibold text-slate-500">{k}</dt>
+                    <dt className="font-semibold text-slate-500">{formatAttributeLabel(k)}</dt>
                     <dd className="font-bold text-slate-900">{String(v)}</dd>
                   </div>
                 ))}

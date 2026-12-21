@@ -4,6 +4,7 @@ import com.aicte.apaar.analytics.dto.BureauDashboardResponse;
 import com.aicte.apaar.analytics.entity.AnomalyAlert;
 import com.aicte.apaar.audit.service.AuditLogService;
 import com.aicte.apaar.auth.security.UserPrincipal;
+import com.aicte.apaar.common.exception.BadRequestException;
 import com.lowagie.text.Document;
 import com.lowagie.text.Element;
 import com.lowagie.text.Font;
@@ -31,6 +32,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -46,13 +48,19 @@ public class ReportExportService {
     private final AuditLogService auditLogService;
 
     public byte[] exportReport(ReportType reportType, String format, String academicYear, UserPrincipal actor) {
+        String normalizedFormat = (format == null || format.isBlank())
+                ? "PDF"
+                : format.trim().toUpperCase(Locale.ROOT);
+
         BureauDashboardResponse bureau = analyticsService.getBureauDashboard(academicYear);
         ReportDataset dataset = buildDataset(reportType, bureau);
 
-        byte[] bytes = switch (format.trim().toUpperCase()) {
+        byte[] bytes = switch (normalizedFormat) {
             case "PDF" -> toPdf(dataset);
             case "XLSX" -> toXlsx(dataset);
-            default -> toCsv(dataset);
+            case "CSV" -> toCsv(dataset);
+            default -> throw new BadRequestException(
+                    "Unsupported report format: " + format + ". Supported formats: PDF, XLSX, CSV");
         };
 
         if (actor != null) {
@@ -64,7 +72,7 @@ public class ReportExportService {
                     "REGULATORY_REPORT_EXPORTED",
                     "REGULATORY_REPORT",
                     reportType.name(),
-                    "Exported " + reportType + " as " + format.toUpperCase() + " for " + bureau.getAcademicYear()
+                    "Exported " + reportType + " as " + normalizedFormat + " for " + bureau.getAcademicYear()
             );
         }
 

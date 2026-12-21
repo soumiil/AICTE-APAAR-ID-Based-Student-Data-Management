@@ -15,6 +15,7 @@ export default function LoginPage() {
   // Login form
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   // MFA challenge state
   const [challengeToken, setChallengeToken] = useState('');
@@ -39,7 +40,7 @@ export default function LoginPage() {
     setSuccessMsg('');
     setLoading(true);
     try {
-      const result = await login(email, password);
+      const result = await login(email.trim(), password);
       if (result.mfaRequired) {
         setChallengeToken(result.challengeToken);
         setSimulatedOtp(result.simulatedOtp || '');
@@ -84,17 +85,17 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const payload = {
-        fullName: regForm.fullName,
-        email: regForm.email,
+        fullName: regForm.fullName.trim(),
+        email: regForm.email.trim(),
         password: regForm.password,
-        phone: regForm.phone || null,
+        phone: regForm.phone ? regForm.phone.trim() : null,
         role: regForm.role,
         institutionId:
           regForm.role === 'COLLEGE_ADMINISTRATION' && regForm.institutionId
-            ? regForm.institutionId
+            ? regForm.institutionId.trim()
             : null,
-        apaarId: regForm.apaarId || null,
-        organizationName: regForm.organizationName || null,
+        apaarId: regForm.apaarId ? regForm.apaarId.trim() : null,
+        organizationName: regForm.organizationName ? regForm.organizationName.trim() : null,
       };
       await register(payload);
       setSuccessMsg('Account registered with AES-256-GCM encrypted PII. You can now sign in.');
@@ -238,7 +239,7 @@ export default function LoginPage() {
                   Password
                 </label>
                 <input
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -246,6 +247,13 @@ export default function LoginPage() {
                   className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-aicte-blue focus:outline-none focus:ring-2 focus:ring-blue-100"
                 />
               </div>
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="mt-2 text-xs font-semibold text-blue-600 hover:underline"
+              >
+                {showPassword ? "Hide Password" : "Show Password"}
+              </button>
 
               <button
                 type="submit"
