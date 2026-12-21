@@ -181,5 +181,16 @@ class VerificationAndCryptoTest {
         assertTrue(verified.getResponseTimeMs() < 500);
         assertEquals("26COEP001", verified.getDisclosedAttributes().get("rollNumber"));
         assertFalse(verified.getDisclosedAttributes().containsKey("quotaType"));
+
+        // 3. Hyphenated APAAR lookup normalizes cleanly and hits cache on repeat
+        when(credentialRepository.findFirstByApaarIdBlindIndexAndRevokedFalseOrderByIssuedAtDesc(blind))
+                .thenReturn(Optional.of(storedVc));
+        VerificationResultResponse hyphenated = verificationPortalService.verify("1000-0000-0018", null, "INFOSYS");
+        assertTrue(hyphenated.isVerified());
+        assertFalse(hyphenated.isCacheHit());
+
+        VerificationResultResponse cachedHit = verificationPortalService.verify("1000 0000 0018", null, "INFOSYS");
+        assertTrue(cachedHit.isVerified());
+        assertTrue(cachedHit.isCacheHit());
     }
 }

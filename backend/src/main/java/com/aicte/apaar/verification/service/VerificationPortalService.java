@@ -226,9 +226,18 @@ public class VerificationPortalService {
         if (raw == null) {
             return "";
         }
-        String decoded = URLDecoder.decode(raw, StandardCharsets.UTF_8).trim();
+        String decoded;
+        try {
+            decoded = URLDecoder.decode(raw, StandardCharsets.UTF_8).trim();
+        } catch (IllegalArgumentException ex) {
+            decoded = raw.trim();
+        }
         if (decoded.startsWith("AICTE-APAAR|HASH:")) {
             return decoded.substring("AICTE-APAAR|HASH:".length()).trim();
+        }
+        String compactDigits = decoded.replaceAll("[\\s-]+", "");
+        if (compactDigits.matches("^\\d{12}$")) {
+            return compactDigits;
         }
         return decoded;
     }

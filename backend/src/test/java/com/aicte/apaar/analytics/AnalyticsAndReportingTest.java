@@ -10,6 +10,7 @@ import com.aicte.apaar.analytics.service.AnomalyDetectionService;
 import com.aicte.apaar.analytics.service.ReportExportService;
 import com.aicte.apaar.audit.entity.AuditLog;
 import com.aicte.apaar.audit.service.AuditLogService;
+import com.aicte.apaar.common.exception.BadRequestException;
 import com.aicte.apaar.institution.entity.Institution;
 import com.aicte.apaar.institution.entity.QuotaType;
 import com.aicte.apaar.institution.repository.InstitutionRepository;
@@ -162,5 +163,11 @@ class AnalyticsAndReportingTest {
         byte[] csv = reportExportService.exportReport(ReportExportService.ReportType.ANOMALY_AUDIT, "CSV", "2026-27", null);
         String csvText = new String(csv, StandardCharsets.UTF_8);
         assertTrue(csvText.contains("No active anomaly alerts detected."));
+
+        // Blank format defaults safely to PDF; unsupported format throws BadRequestException
+        byte[] defaultPdf = reportExportService.exportReport(ReportExportService.ReportType.INTAKE_COMPLIANCE, " ", "2026-27", null);
+        assertEquals("%PDF-", new String(defaultPdf, 0, 5, StandardCharsets.US_ASCII));
+        assertThrows(BadRequestException.class, () ->
+                reportExportService.exportReport(ReportExportService.ReportType.INTAKE_COMPLIANCE, "XML", "2026-27", null));
     }
 }

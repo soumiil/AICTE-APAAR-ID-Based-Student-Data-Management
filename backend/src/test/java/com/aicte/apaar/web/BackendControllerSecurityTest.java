@@ -7,7 +7,9 @@ import com.aicte.apaar.analytics.service.AnalyticsService;
 import com.aicte.apaar.analytics.service.AnomalyDetectionService;
 import com.aicte.apaar.analytics.service.ReportExportService;
 import com.aicte.apaar.apaar.service.MockApaarVerificationService;
+import com.aicte.apaar.audit.controller.AuditLogController;
 import com.aicte.apaar.audit.entity.AuditLog;
+import com.aicte.apaar.audit.repository.AuditLogRepository;
 import com.aicte.apaar.audit.service.AuditLogService;
 import com.aicte.apaar.auth.controller.AuthController;
 import com.aicte.apaar.auth.entity.RefreshToken;
@@ -55,6 +57,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -78,6 +82,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(controllers = {
         AuthController.class,
+        AuditLogController.class,
         InstitutionController.class,
         StudentController.class,
         PublicVerificationController.class,
@@ -104,8 +109,8 @@ class BackendControllerSecurityTest {
     static class TestServicesConfig {
 
         @Bean
-        AuditLogService auditLogService() {
-            return new AuditLogService(null, null) {
+        AuditLogService auditLogService(AuditLogRepository auditLogRepository) {
+            return new AuditLogService(auditLogRepository, null) {
                 @Override
                 public AuditLog record(UUID actorId, String actorEmail, String actorRole, UUID institutionId,
                                        String actionType, String entityType, String entityId, String payloadSummary) {
@@ -258,6 +263,7 @@ class BackendControllerSecurityTest {
     @MockitoBean private StudentConsentRepository consentRepository;
     @MockitoBean private HistoricalEnrollmentBaselineRepository baselineRepository;
     @MockitoBean private AnomalyAlertRepository anomalyAlertRepository;
+    @MockitoBean private AuditLogRepository auditLogRepository;
 
     @Test
     void publicVerifyEndpointWorksWithoutAuthentication() throws Exception {
@@ -422,5 +428,19 @@ class BackendControllerSecurityTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=intake_compliance-2026-27.csv"))
                 .andExpect(content().contentType("text/csv"));
+
+        // Audit logs endpoint clamps negative page / zero size and restricts /logs to SUPER_ADMIN
+        mockMvc.perform(get("/api/v1/audit/logs")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + collegeJwt))
+                .andExpect(status().isForbidden());
+
+        when(auditLogRepository.findAllByOrderBySequenceNumberDesc(any(Pageable.class)))
+                .thenReturn(Page.empty());
+        mockMvc.perform(get("/api/v1/audit/logs")
+                        .param("page", "-1")
+                        .param("size", "0")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + superJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
     }
 }
