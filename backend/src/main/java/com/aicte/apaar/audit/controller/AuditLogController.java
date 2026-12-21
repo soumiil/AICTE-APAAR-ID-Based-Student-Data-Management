@@ -38,7 +38,7 @@ public class AuditLogController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "25") int size
     ) {
-        Pageable pageable = PageRequest.of(page, Math.min(size, 100));
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100));
         return ApiResponse.ok(auditLogService.getAllLogs(actionType, pageable));
     }
 
@@ -59,7 +59,7 @@ public class AuditLogController {
             throw new BadRequestException("institutionId is required");
         }
 
-        Pageable pageable = PageRequest.of(page, Math.min(size, 100));
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100));
         return ApiResponse.ok(auditLogService.getInstitutionLogs(targetInstitutionId, pageable));
     }
 
