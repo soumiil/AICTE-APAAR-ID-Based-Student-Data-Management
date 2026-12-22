@@ -2,6 +2,7 @@ package com.aicte.apaar.verification.controller;
 
 import com.aicte.apaar.auth.security.UserPrincipal;
 import com.aicte.apaar.common.dto.ApiResponse;
+import com.aicte.apaar.common.exception.BadRequestException;
 import com.aicte.apaar.verification.dto.VerificationResultResponse;
 import com.aicte.apaar.verification.service.VerificationPortalService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -25,7 +26,12 @@ public class PublicVerificationController {
             @RequestParam(required = false) String consentToken,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
+        String normalizedKey = lookupKey != null ? lookupKey.trim() : "";
+        if (normalizedKey.isEmpty() || normalizedKey.length() > 128) {
+            throw new BadRequestException("Invalid lookup key: must be between 1 and 128 characters");
+        }
+        String normalizedConsent = (consentToken != null && !consentToken.isBlank()) ? consentToken.trim() : null;
         String actor = principal != null ? principal.getEmail() : "PUBLIC_QR_VERIFIER";
-        return ApiResponse.ok(verificationPortalService.verify(lookupKey, consentToken, actor));
+        return ApiResponse.ok(verificationPortalService.verify(normalizedKey, normalizedConsent, actor));
     }
 }

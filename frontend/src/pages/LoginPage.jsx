@@ -29,7 +29,7 @@ export default function LoginPage() {
     email: '',
     password: '',
     phone: '',
-    role: 'SUPER_ADMIN',
+    role: 'STUDENT',
     institutionId: '',
     apaarId: '',
     organizationName: '',
@@ -75,6 +75,14 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
     setSuccessMsg('');
+    if (regForm.password.length < 8) {
+      setError('Password must be at least 8 characters long.');
+      return;
+    }
+    if (regForm.apaarId && !/^\d{12}$/.test(regForm.apaarId.trim())) {
+      setError('APAAR ID must be exactly 12 digits.');
+      return;
+    }
     setLoading(true);
     try {
       const payload = {
