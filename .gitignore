@@ -1,0 +1,25 @@
+# Build outputs
+backend/target/
+frontend/dist/
+frontend/node_modules/
+
+# Environment & local secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Logs & temp files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# IDE metadata (local overrides)
+*.iml
+*.ipr
+*.iws
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/shelf/
