@@ -64,14 +64,25 @@ export default function StudentPortalPage() {
   }, []);
 
   useEffect(() => {
+    return () => {
+      if (qrUrl) URL.revokeObjectURL(qrUrl);
+    };
+  }, [qrUrl]);
+
+  useEffect(() => {
     if (form.institutionId) {
-      institutionApi.listPrograms(form.institutionId).then((res) => {
-        const list = res.data || [];
-        setPrograms(list);
-        if (list.length > 0) {
-          setForm((p) => ({ ...p, programId: list[0].id }));
-        }
-      });
+      institutionApi
+        .listPrograms(form.institutionId)
+        .then((res) => {
+          const list = res.data || [];
+          setPrograms(list);
+          if (list.length > 0) {
+            setForm((p) => ({ ...p, programId: list[0].id }));
+          }
+        })
+        .catch((err) => {
+          setError(err.response?.data?.message || 'Failed to load programs for institution');
+        });
     }
   }, [form.institutionId]);
 
@@ -79,8 +90,21 @@ export default function StudentPortalPage() {
     e.preventDefault();
     setError('');
     setBanner('');
+    const trimmedApaar = form.apaarId.trim();
+    if (!/^\d{12}$/.test(trimmedApaar)) {
+      setError('APAAR ID must be exactly 12 digits.');
+      return;
+    }
+    const payload = {
+      ...form,
+      apaarId: trimmedApaar,
+      rollNumber: form.rollNumber.trim(),
+      fullName: form.fullName.trim(),
+      email: form.email.trim(),
+      phone: form.phone.trim(),
+    };
     try {
-      await studentApi.submitSelfService(form);
+      await studentApi.submitSelfService(payload);
       setBanner('APAAR profile submitted and queued for Institution Nodal Officer approval.');
       await loadData();
     } catch (err) {
@@ -102,8 +126,13 @@ export default function StudentPortalPage() {
   };
 
   const handleDownloadCertificate = async (studentRecordId) => {
-    const blob = await verificationApi.downloadCertificatePdf(studentRecordId);
-    downloadBlob(blob, `aicte-apaar-certificate-${studentRecordId}.pdf`);
+    setError('');
+    try {
+      const blob = await verificationApi.downloadCertificatePdf(studentRecordId);
+      downloadBlob(blob, `aicte-apaar-certificate-${studentRecordId}.pdf`);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to download certificate PDF');
+    }
   };
 
   const handleGrantConsent = async (studentRecordId) => {
