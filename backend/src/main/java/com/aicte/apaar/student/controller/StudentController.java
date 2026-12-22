@@ -18,6 +18,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -139,14 +140,22 @@ public class StudentController {
     @GetMapping("/batches/{batchId}")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'COLLEGE_ADMINISTRATION')")
     @Operation(summary = "Get batch job summary")
-    public ApiResponse<UploadBatchJob> getBatch(@PathVariable UUID batchId) {
-        return ApiResponse.ok(studentIngestionService.getBatch(batchId));
+    public ApiResponse<UploadBatchJob> getBatch(
+            @PathVariable UUID batchId,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        UploadBatchJob batch = assertCanAccessBatch(batchId, principal);
+        return ApiResponse.ok(batch);
     }
 
     @GetMapping("/batches/{batchId}/errors")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'COLLEGE_ADMINISTRATION')")
     @Operation(summary = "Get row-level validation errors for a batch job")
-    public ApiResponse<List<UploadBatchError>> getBatchErrors(@PathVariable UUID batchId) {
+    public ApiResponse<List<UploadBatchError>> getBatchErrors(
+            @PathVariable UUID batchId,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        assertCanAccessBatch(batchId, principal);
         return ApiResponse.ok(studentIngestionService.getBatchErrors(batchId));
     }
 
@@ -155,10 +164,13 @@ public class StudentController {
     @Operation(summary = "Download row-level validation error report as CSV or XLSX")
     public ResponseEntity<byte[]> exportBatchErrors(
             @PathVariable UUID batchId,
-            @RequestParam(defaultValue = "csv") String format
+            @RequestParam(defaultValue = "csv") String format,
+            @AuthenticationPrincipal UserPrincipal principal
     ) {
+        assertCanAccessBatch(batchId, principal);
+        String normalizedFormat = normalizeExportFormat(format);
         List<UploadBatchError> errors = studentIngestionService.getBatchErrors(batchId);
-        if ("xlsx".equalsIgnoreCase(format)) {
+        if ("xlsx".equals(normalizedFormat)) {
             byte[] bytes = batchErrorReportService.generateErrorReportXlsx(errors);
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=batch-" + batchId + "-errors.xlsx")
@@ -176,7 +188,8 @@ public class StudentController {
     @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Download standardized student upload template (CSV or XLSX)")
     public ResponseEntity<byte[]> downloadTemplate(@RequestParam(defaultValue = "csv") String format) {
-        if ("xlsx".equalsIgnoreCase(format)) {
+        String normalizedFormat = normalizeExportFormat(format);
+        if ("xlsx".equals(normalizedFormat)) {
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=aicte-student-template.xlsx")
                     .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
@@ -186,6 +199,23 @@ public class StudentController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=aicte-student-template.csv")
                 .contentType(MediaType.parseMediaType("text/csv"))
                 .body(batchErrorReportService.generateTemplateCsv());
+    }
+
+    private UploadBatchJob assertCanAccessBatch(UUID batchId, UserPrincipal principal) {
+        UploadBatchJob batch = studentIngestionService.getBatch(batchId);
+        if (principal.getRole() == Role.COLLEGE_ADMINISTRATION
+                && (principal.getInstitutionId() == null || !principal.getInstitutionId().equals(batch.getInstitutionId()))) {
+            throw new AccessDeniedException("You do not have access to batch " + batchId);
+        }
+        return batch;
+    }
+
+    private String normalizeExportFormat(String format) {
+        String normalized = format != null ? format.trim().toLowerCase() : "csv";
+        if (!"csv".equals(normalized) && !"xlsx".equals(normalized)) {
+            throw new BadRequestException("Unsupported export format: " + format + ". Allowed values are csv, xlsx.");
+        }
+        return normalized;
     }
 
     private UUID resolveTenantInstitution(UserPrincipal principal, UUID requestedInstitutionId) {
