@@ -16,6 +16,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [selectedDemo, setSelectedDemo] = useState('');
 
   // MFA challenge state
   const [challengeToken, setChallengeToken] = useState('');
@@ -108,11 +109,19 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-gradient-to-br from-aicte-navy via-slate-900 to-blue-950">
+    <div className="relative flex min-h-screen overflow-hidden bg-slate-950">
+      {/* Animated aurora mesh background + subtle masked grid */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+        <div className="login-orb-1 absolute -left-24 -top-24 h-[34rem] w-[34rem] rounded-full bg-aicte-navy/85 blur-[110px]" />
+        <div className="login-orb-2 absolute -bottom-32 right-[-6rem] h-[36rem] w-[36rem] rounded-full bg-indigo-800/45 blur-[120px]" />
+        <div className="login-orb-3 absolute left-1/3 top-1/3 h-[26rem] w-[26rem] rounded-full bg-teal-600/20 blur-[120px]" />
+        <div className="login-grid-overlay absolute inset-0" />
+      </div>
+
       {/* Left branding panel */}
-      <div className="hidden w-1/2 flex-col justify-between p-12 text-white lg:flex">
-        <div>
-          <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-orange-300 ring-1 ring-white/20">
+      <div className="relative z-10 hidden w-1/2 flex-col justify-between p-12 text-white lg:flex">
+        <div className="login-fade-rise">
+          <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-orange-300 ring-1 ring-white/20 backdrop-blur-sm">
             <ShieldCheck className="h-4 w-4" />
             AICTE Problem Statement 26263
           </div>
@@ -126,8 +135,8 @@ export default function LoginPage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div className="rounded-xl bg-white/5 p-4 ring-1 ring-white/10">
+        <div className="login-fade-rise-delay-1 grid grid-cols-2 gap-4">
+          <div className="rounded-xl border border-white/10 bg-white/[0.06] p-4 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/10">
             <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
               PII Protection
             </p>
@@ -135,7 +144,7 @@ export default function LoginPage() {
               AES-256-GCM + HMAC-SHA256 Blind Indexes
             </p>
           </div>
-          <div className="rounded-xl bg-white/5 p-4 ring-1 ring-white/10">
+          <div className="rounded-xl border border-white/10 bg-white/[0.06] p-4 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/10">
             <p className="text-xs font-semibold uppercase tracking-wider text-orange-300">
               Auditability
             </p>
@@ -147,8 +156,8 @@ export default function LoginPage() {
       </div>
 
       {/* Right auth card */}
-      <div className="flex w-full items-center justify-center p-6 lg:w-1/2">
-        <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-2xl">
+      <div className="relative z-10 flex w-full items-center justify-center p-6 lg:w-1/2">
+        <div className="login-fade-rise-delay-2 w-full max-w-md rounded-2xl border border-white/40 bg-white/95 p-8 shadow-2xl backdrop-blur-xl">
           <div className="mb-6 flex items-center justify-between border-b border-slate-200 pb-4">
             <div>
               <h2 className="text-xl font-bold text-slate-900">
@@ -168,15 +177,22 @@ export default function LoginPage() {
           </div>
 
           {mode !== 'mfa' && (
-            <div className="mb-6 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+            <div className="relative mb-6 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute bottom-1 left-1 top-1 w-[calc(50%-0.25rem)] rounded-lg bg-white shadow-sm transition-transform duration-200 ease-out ${
+                  mode === 'register' ? 'translate-x-full' : 'translate-x-0'
+                }`}
+              />
               <button
                 type="button"
                 onClick={() => {
                   setMode('login');
                   setError('');
                 }}
-                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-                  }`}
+                className={`relative z-10 flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors duration-200 ${
+                  mode === 'login' ? 'text-slate-900' : 'text-slate-600 hover:text-slate-800'
+                }`}
               >
                 <LogIn className="h-3.5 w-3.5" />
                 Sign In
@@ -187,8 +203,9 @@ export default function LoginPage() {
                   setMode('register');
                   setError('');
                 }}
-                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${mode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-                  }`}
+                className={`relative z-10 flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors duration-200 ${
+                  mode === 'register' ? 'text-slate-900' : 'text-slate-600 hover:text-slate-800'
+                }`}
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 Register
@@ -259,25 +276,36 @@ export default function LoginPage() {
                 <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                   Demo Seeded Accounts (Click to Fill)
                 </p>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-2 gap-2">
                   {[
                     { label: 'SUPER_ADMIN', email: 'bureau@aicte-india.org', pass: 'Admin@1234' },
                     { label: 'COLLEGE (COEP)', email: 'nodal.coep@aicte-india.org', pass: 'College@1234' },
                     { label: 'STUDENT (Aarav)', email: 'aarav.sharma@student.edu', pass: 'Student@1234' },
                     { label: 'VERIFIER (Infosys)', email: 'verifier@infosys-bgv.com', pass: 'Verifier@1234' },
-                  ].map((demo) => (
-                    <button
-                      key={demo.label}
-                      type="button"
-                      onClick={() => {
-                        setEmail(demo.email);
-                        setPassword(demo.pass);
-                      }}
-                      className="rounded border border-slate-200 bg-white px-2 py-1.5 text-left text-[11px] font-semibold text-slate-700 hover:bg-blue-50"
-                    >
-                      {demo.label}
-                    </button>
-                  ))}
+                  ].map((demo) => {
+                    const isSelected = selectedDemo === demo.label;
+                    return (
+                      <button
+                        key={demo.label}
+                        type="button"
+                        onClick={() => {
+                          setEmail(demo.email);
+                          setPassword(demo.pass);
+                          setSelectedDemo(demo.label);
+                          setTimeout(() => {
+                            setSelectedDemo((prev) => (prev === demo.label ? '' : prev));
+                          }, 1200);
+                        }}
+                        className={`rounded-md border px-2.5 py-1.5 text-left text-[11px] font-semibold transition ${
+                          isSelected
+                            ? 'border-aicte-blue bg-blue-50 text-aicte-navy ring-1 ring-blue-200'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-blue-50/70'
+                        }`}
+                      >
+                        {demo.label}
+                      </button>
+                    );
+                  })}
                 </div>
                 <Link
                   to="/verify"
