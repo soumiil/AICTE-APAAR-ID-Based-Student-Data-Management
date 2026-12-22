@@ -12,6 +12,5 @@ export default defineConfig({
         secure: false,
       },
     },
-    allowedHosts: ['aicte-apaar-id-based-student-data.onrender.com']
   },
 });
