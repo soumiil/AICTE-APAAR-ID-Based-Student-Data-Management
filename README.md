@@ -53,9 +53,11 @@ A unified, tamper-evident **Modular Monolith** platform built with **Java 21**, 
 ## Project Directory Tree
 
 ```text
-AICTE Project/
+AICTE-APAAR-ID-Based-Student-Data-Management/
+|-- CONTRIBUTING.md
 |-- README.md
 |-- backend/
+|   |-- BACKEND_TEST_REPORT.md
 |   |-- pom.xml
 |   `-- src/
 |       |-- main/
@@ -79,10 +81,18 @@ AICTE Project/
 |       |   `-- resources/
 |       |       `-- application.properties
 |       `-- test/java/com/aicte/apaar/
+|           |-- analytics/AnalyticsAndReportingTest.java
+|           |-- apaar/MockApaarVerificationServiceTest.java
 |           |-- audit/AuditChainTest.java
+|           |-- auth/AuthAndJwtTest.java
+|           |-- institution/InstitutionServiceTest.java
+|           |-- student/StudentIngestionServiceTest.java
 |           |-- validation/ValidationEngineTest.java
-|           `-- verification/VerificationAndCryptoTest.java
+|           |-- verification/ConsentAndVerificationExtrasTest.java
+|           |-- verification/VerificationAndCryptoTest.java
+|           `-- web/BackendControllerSecurityTest.java
 `-- frontend/
+    |-- .gitignore
     |-- index.html
     |-- package.json
     |-- postcss.config.js
@@ -188,7 +198,7 @@ On initial startup (when `institutions` is empty), `DemoDataSeeder` automaticall
 
 ## Running Unit Tests
 
-The JUnit 5 + Mockito test suite covers all 6 validation rules, AES-256-GCM + blind index roundtrips, Nimbus RS256 JWS signing, DPDP consent revocation, and SHA-256 audit hash-chain tamper detection:
+The JUnit 5 + Mockito + Spring MockMvc test suite (**35 tests across 10 test classes**) covers all 6 validation rules, JWT/MFA auth and RBAC/tenant isolation, bulk CSV/XLSX ingestion, anomaly detection & reporting, AES-256-GCM + blind index roundtrips, Nimbus RS256 JWS signing, DPDP consent revocation, and SHA-256 audit hash-chain tamper detection. See [backend/BACKEND_TEST_REPORT.md](backend/BACKEND_TEST_REPORT.md) for the full breakdown.
 
 ```bash
 cd backend
