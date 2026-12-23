@@ -28,10 +28,17 @@ export default function AuditTrailPage() {
     setLoading(true);
     setError('');
     try {
+      if (!isSuperAdmin && !user?.institutionId) {
+        setLogs([]);
+        setTotalPages(0);
+        setError('Institution context is missing for this account.');
+        return;
+      }
       const res = isSuperAdmin
         ? await auditApi.getAllLogs({ actionType: targetAction, page: targetPage, size: 15 })
         : await auditApi.getInstitutionLogs({
-            institutionId: user?.institutionId,
+            institutionId: user.institutionId,
+            actionType: targetAction,
             page: targetPage,
             size: 15,
           });
