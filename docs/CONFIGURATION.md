@@ -9,7 +9,7 @@ Backend configuration lives in `backend/src/main/resources/application.propertie
 | `server.port` | — | `8080` | HTTP server port. |
 | `spring.datasource.url` | — | `jdbc:postgresql://localhost:5432/aicte_apaar` | Local PostgreSQL JDBC URL. |
 | `spring.datasource.username` | — | `postgres` | Database user. |
-| `spring.datasource.password` | — | *(empty)* | Set your local DB password; do **not** commit real credentials. |
+| `spring.datasource.password` | `DB_PASSWORD` | *(empty)* | Set via the `DB_PASSWORD` environment variable; do **not** commit real credentials. |
 | `spring.jpa.hibernate.ddl-auto` | — | `update` | Auto-creates/updates schema on startup. |
 | `spring.servlet.multipart.max-file-size` | — | `25MB` | Max size for bulk CSV/XLSX upload files. |
 | `spring.servlet.multipart.max-request-size` | — | `30MB` | Max multipart HTTP request size. |
@@ -24,6 +24,13 @@ Backend configuration lives in `backend/src/main/resources/application.propertie
 | `app.security.mfa.expose-simulated-otp` | — | `true` | Returns the simulated 6-digit OTP for local dev/demo. Set to `false` in production. |
 | `app.integrations.aicte.mode` | — | `mock` | Uses `MockAictePortalSyncService` in local mode. |
 | `app.integrations.apaar.mode` | — | `mock` | Uses `MockApaarVerificationService` in local mode. |
+
+Example local run with a PostgreSQL password:
+
+```bash
+cd backend
+DB_PASSWORD=<your-postgres-password> mvn spring-boot:run
+```
 
 ## OpenAPI / Swagger UI
 
