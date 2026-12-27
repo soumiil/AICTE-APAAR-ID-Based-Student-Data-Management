@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ShieldCheck, KeyRound, Lock, UserPlus, LogIn, CheckCircle2, AlertCircle, Zap } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { ROUTES } from '../utils/constants';
 
+/**
+ * Handles user sign-in, multi-factor OTP verification, and new account registration.
+ */
 export default function LoginPage() {
   const { login, verifyMfa, register } = useAuth();
   const navigate = useNavigate();
@@ -35,8 +39,8 @@ export default function LoginPage() {
     organizationName: '',
   });
 
-  const handleLoginSubmit = async (e) => {
-    e.preventDefault();
+  const handleLoginSubmit = async (event) => {
+    event.preventDefault();
     setError('');
     setSuccessMsg('');
     setLoading(true);
@@ -48,31 +52,31 @@ export default function LoginPage() {
         setOtpInput(result.simulatedOtp || '');
         setMode('mfa');
       } else {
-        navigate('/workspace');
+        navigate(ROUTES.WORKSPACE);
       }
-    } catch (err) {
-      setError(err.response?.data?.message || 'Authentication failed. Check your credentials.');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Authentication failed. Check your credentials.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleMfaSubmit = async (e) => {
-    e.preventDefault();
+  const handleMfaSubmit = async (event) => {
+    event.preventDefault();
     setError('');
     setLoading(true);
     try {
       await verifyMfa(challengeToken, otpInput);
-      navigate('/workspace');
-    } catch (err) {
-      setError(err.response?.data?.message || 'OTP verification failed.');
+      navigate(ROUTES.WORKSPACE);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'OTP verification failed.');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleRegisterSubmit = async (e) => {
-    e.preventDefault();
+  const handleRegisterSubmit = async (event) => {
+    event.preventDefault();
     setError('');
     setSuccessMsg('');
     if (regForm.password.length < 8) {
@@ -103,8 +107,8 @@ export default function LoginPage() {
       setEmail(regForm.email);
       setPassword(regForm.password);
       setMode('login');
-    } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed.');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Registration failed.');
     } finally {
       setLoading(false);
     }
@@ -112,7 +116,7 @@ export default function LoginPage() {
 
   const generateSampleUuid = () => {
     if (crypto.randomUUID) {
-      setRegForm((prev) => ({ ...prev, institutionId: crypto.randomUUID() }));
+      setRegForm((previous) => ({ ...previous, institutionId: crypto.randomUUID() }));
     }
   };
 
@@ -316,7 +320,7 @@ export default function LoginPage() {
                   })}
                 </div>
                 <Link
-                  to="/verify"
+                  to={ROUTES.VERIFY}
                   className="mt-2.5 flex items-center justify-center gap-1.5 rounded-lg bg-emerald-50 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 hover:bg-emerald-100"
                 >
                   <Zap className="h-3.5 w-3.5" /> Open Public Verification Portal (/verify)

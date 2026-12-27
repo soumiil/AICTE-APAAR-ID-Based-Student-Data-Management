@@ -9,13 +9,18 @@ import {
 } from 'lucide-react';
 import { auditApi } from '../api/auditApi';
 import { useAuth } from '../context/AuthContext';
+import { PAGINATION } from '../utils/constants';
 
+/**
+ * Displays the immutable SHA-256 hash-chained audit ledger with filtering,
+ * pagination, and super-admin chain integrity verification.
+ */
 export default function AuditTrailPage() {
   const { user } = useAuth();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
 
   const [logs, setLogs] = useState([]);
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(PAGINATION.DEFAULT_PAGE);
   const [totalPages, setTotalPages] = useState(0);
   const [actionFilter, setActionFilter] = useState('');
   const [loading, setLoading] = useState(true);
@@ -34,25 +39,29 @@ export default function AuditTrailPage() {
         setError('Institution context is missing for this account.');
         return;
       }
-      const res = isSuperAdmin
-        ? await auditApi.getAllLogs({ actionType: targetAction, page: targetPage, size: 15 })
+      const response = isSuperAdmin
+        ? await auditApi.getAllLogs({
+            actionType: targetAction,
+            page: targetPage,
+            size: PAGINATION.AUDIT_PAGE_SIZE,
+          })
         : await auditApi.getInstitutionLogs({
             institutionId: user.institutionId,
             actionType: targetAction,
             page: targetPage,
-            size: 15,
+            size: PAGINATION.AUDIT_PAGE_SIZE,
           });
-      setLogs(res.data?.content || []);
-      setTotalPages(res.data?.totalPages || 0);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to load audit logs');
+      setLogs(response.data?.content || []);
+      setTotalPages(response.data?.totalPages || 0);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Failed to load audit logs');
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchLogs(0, '');
+    fetchLogs(PAGINATION.DEFAULT_PAGE, '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.role]);
 
@@ -60,20 +69,20 @@ export default function AuditTrailPage() {
     setVerifying(true);
     setError('');
     try {
-      const res = await auditApi.verifyChain();
-      setVerificationResult(res.data);
+      const response = await auditApi.verifyChain();
+      setVerificationResult(response.data);
       fetchLogs(page, actionFilter);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Chain verification failed');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Chain verification failed');
     } finally {
       setVerifying(false);
     }
   };
 
-  const handleFilterSubmit = (e) => {
-    e.preventDefault();
-    setPage(0);
-    fetchLogs(0, actionFilter);
+  const handleFilterSubmit = (event) => {
+    event.preventDefault();
+    setPage(PAGINATION.DEFAULT_PAGE);
+    fetchLogs(PAGINATION.DEFAULT_PAGE, actionFilter);
   };
 
   return (
@@ -149,7 +158,7 @@ export default function AuditTrailPage() {
             <input
               type="text"
               value={actionFilter}
-              onChange={(e) => setActionFilter(e.target.value)}
+              onChange={(event) => setActionFilter(event.target.value)}
               placeholder="Filter by actionType (e.g. MFA_VERIFIED_LOGIN)"
               className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs focus:border-aicte-blue focus:outline-none"
             />
@@ -165,8 +174,8 @@ export default function AuditTrailPage() {
               type="button"
               onClick={() => {
                 setActionFilter('');
-                setPage(0);
-                fetchLogs(0, '');
+                setPage(PAGINATION.DEFAULT_PAGE);
+                fetchLogs(PAGINATION.DEFAULT_PAGE, '');
               }}
               className="text-xs font-semibold text-slate-600 hover:underline"
             >
@@ -260,9 +269,9 @@ export default function AuditTrailPage() {
                 type="button"
                 disabled={page === 0}
                 onClick={() => {
-                  const prev = page - 1;
-                  setPage(prev);
-                  fetchLogs(prev, actionFilter);
+                  const previousPage = page - 1;
+                  setPage(previousPage);
+                  fetchLogs(previousPage, actionFilter);
                 }}
                 className="rounded border border-slate-300 bg-white px-3 py-1 font-semibold text-slate-700 disabled:opacity-40"
               >
@@ -272,9 +281,9 @@ export default function AuditTrailPage() {
                 type="button"
                 disabled={page + 1 >= totalPages}
                 onClick={() => {
-                  const next = page + 1;
-                  setPage(next);
-                  fetchLogs(next, actionFilter);
+                  const nextPage = page + 1;
+                  setPage(nextPage);
+                  fetchLogs(nextPage, actionFilter);
                 }}
                 className="rounded border border-slate-300 bg-white px-3 py-1 font-semibold text-slate-700 disabled:opacity-40"
               >

@@ -12,8 +12,19 @@ import {
 import { institutionApi } from '../api/institutionApi';
 import { studentApi } from '../api/studentApi';
 import { useAuth } from '../context/AuthContext';
+import {
+  DEFAULT_ACADEMIC_YEAR,
+  ENROLLMENT_STATUS,
+  ENROLLMENT_STATUS_LABELS,
+  GENDER_OPTIONS,
+  QUOTA_TYPES,
+} from '../utils/constants';
 import { downloadBlob } from '../utils/downloadBlob';
 
+/**
+ * Manages bulk CSV/XLSX student ingestion, manual admission entry,
+ * institution approval queues, and idempotent ERP webhook synchronization.
+ */
 export default function StudentIngestionPage() {
   const { user } = useAuth();
   const [institutions, setInstitutions] = useState([]);
@@ -35,7 +46,7 @@ export default function StudentIngestionPage() {
   // Manual form
   const [manualForm, setManualForm] = useState({
     programId: '',
-    academicYear: '2026-27',
+    academicYear: DEFAULT_ACADEMIC_YEAR,
     quotaType: 'GENERAL',
     rollNumber: '',
     apaarId: '',
@@ -54,8 +65,8 @@ export default function StudentIngestionPage() {
   const [erpResult, setErpResult] = useState(null);
 
   useEffect(() => {
-    institutionApi.listInstitutions().then((res) => {
-      const list = res.data || [];
+    institutionApi.listInstitutions().then((response) => {
+      const list = response.data || [];
       setInstitutions(list);
       if (!selectedInstId && list.length > 0) {
         setSelectedInstId(user?.institutionId || list[0].id);
@@ -67,20 +78,20 @@ export default function StudentIngestionPage() {
   const refreshInstitutionData = async (instId) => {
     if (!instId) return;
     try {
-      const [progRes, batchRes, studRes] = await Promise.all([
+      const [programsResponse, batchesResponse, studentsResponse] = await Promise.all([
         institutionApi.listPrograms(instId),
         studentApi.listBatches(instId),
         studentApi.listStudents(instId),
       ]);
-      const progList = progRes.data || [];
+      const progList = programsResponse.data || [];
       setPrograms(progList);
       if (progList.length > 0 && !manualForm.programId) {
-        setManualForm((prev) => ({ ...prev, programId: progList[0].id }));
+        setManualForm((previous) => ({ ...previous, programId: progList[0].id }));
       }
-      setBatches(batchRes.data || []);
-      setStudents(studRes.data || []);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to load student ingestion data');
+      setBatches(batchesResponse.data || []);
+      setStudents(studentsResponse.data || []);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Failed to load student ingestion data');
     }
   };
 
@@ -89,14 +100,14 @@ export default function StudentIngestionPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedInstId]);
 
-  const handleBulkSubmit = async (e) => {
-    e.preventDefault();
+  const handleBulkSubmit = async (event) => {
+    event.preventDefault();
     if (!file || !selectedInstId) return;
     setError('');
     setBanner('');
     try {
-      const res = await studentApi.bulkUpload(selectedInstId, file);
-      const batch = res.data;
+      const response = await studentApi.bulkUpload(selectedInstId, file);
+      const batch = response.data;
       setBanner(
         `Batch ${batch.fileName} processed: ${batch.validRows} valid, ${batch.invalidRows} invalid out of ${batch.totalRows} rows.`
       );
@@ -105,15 +116,15 @@ export default function StudentIngestionPage() {
       if (batch.invalidRows > 0) {
         handleViewBatchErrors(batch.id);
       }
-    } catch (err) {
-      setError(err.response?.data?.message || 'Bulk upload failed');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Bulk upload failed');
     }
   };
 
   const handleViewBatchErrors = async (batchId) => {
     setSelectedBatchId(batchId);
-    const res = await studentApi.getBatchErrors(batchId);
-    setSelectedBatchErrors(res.data || []);
+    const response = await studentApi.getBatchErrors(batchId);
+    setSelectedBatchErrors(response.data || []);
   };
 
   const handleDownloadErrors = async (batchId, format) => {
@@ -126,34 +137,34 @@ export default function StudentIngestionPage() {
     downloadBlob(blob, `aicte-student-template.${format}`);
   };
 
-  const handleManualSubmit = async (e) => {
-    e.preventDefault();
+  const handleManualSubmit = async (event) => {
+    event.preventDefault();
     setError('');
     setManualResult(null);
     try {
-      const res = await studentApi.ingestManual({
+      const response = await studentApi.ingestManual({
         ...manualForm,
         institutionId: selectedInstId,
       });
-      setManualResult(res.data);
+      setManualResult(response.data);
       await refreshInstitutionData(selectedInstId);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Manual ingestion failed');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Manual ingestion failed');
     }
   };
 
   const handleApprove = async (studentId) => {
     setError('');
     try {
-      const res = await studentApi.approveStudent(studentId);
+      const response = await studentApi.approveStudent(studentId);
       setBanner(
-        res.data.enrollmentStatus === 'VERIFIED'
-          ? `Approved ${res.data.fullName} — all 6 validation rules passed.`
-          : `${res.data.fullName} quarantined: ${res.data.validationSummary}`
+        response.data.enrollmentStatus === ENROLLMENT_STATUS.VERIFIED
+          ? `Approved ${response.data.fullName} — all 6 validation rules passed.`
+          : `${response.data.fullName} quarantined: ${response.data.validationSummary}`
       );
       await refreshInstitutionData(selectedInstId);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Approval failed');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Approval failed');
     }
   };
 
@@ -162,8 +173,8 @@ export default function StudentIngestionPage() {
     try {
       await studentApi.rejectStudent(studentId, 'Rejected during institution review');
       await refreshInstitutionData(selectedInstId);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Rejection failed');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Rejection failed');
     }
   };
 
@@ -176,7 +187,7 @@ export default function StudentIngestionPage() {
       return;
     }
     try {
-      const res = await studentApi.sendErpBatch(
+      const response = await studentApi.sendErpBatch(
         {
           institutionId: selectedInstId,
           students: [
@@ -198,10 +209,10 @@ export default function StudentIngestionPage() {
         },
         erpKey
       );
-      setErpResult(res.data);
+      setErpResult(response.data);
       await refreshInstitutionData(selectedInstId);
-    } catch (err) {
-      setError(err.response?.data?.message || 'ERP webhook failed');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'ERP webhook failed');
     }
   };
 
@@ -220,12 +231,12 @@ export default function StudentIngestionPage() {
         <select
           disabled={user?.role === 'COLLEGE_ADMINISTRATION'}
           value={selectedInstId}
-          onChange={(e) => setSelectedInstId(e.target.value)}
+          onChange={(event) => setSelectedInstId(event.target.value)}
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 disabled:bg-slate-100"
         >
-          {institutions.map((i) => (
-            <option key={i.id} value={i.id}>
-              {i.name} ({i.aictePermanentId})
+          {institutions.map((institution) => (
+            <option key={institution.id} value={institution.id}>
+              {institution.name} ({institution.aictePermanentId})
             </option>
           ))}
         </select>
@@ -418,18 +429,18 @@ export default function StudentIngestionPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {selectedBatchErrors.map((err) => (
-                      <tr key={err.id}>
-                        <td className="px-3 py-2 font-mono">#{err.rowNumber}</td>
+                    {selectedBatchErrors.map((batchError) => (
+                      <tr key={batchError.id}>
+                        <td className="px-3 py-2 font-mono">#{batchError.rowNumber}</td>
                         <td className="px-3 py-2">
-                          <p className="font-semibold">{err.studentName}</p>
-                          <p className="font-mono text-[11px] text-slate-500">{err.apaarIdMasked}</p>
+                          <p className="font-semibold">{batchError.studentName}</p>
+                          <p className="font-mono text-[11px] text-slate-500">{batchError.apaarIdMasked}</p>
                         </td>
                         <td className="px-3 py-2 font-mono text-[11px] font-semibold text-red-700">
-                          {err.ruleCode}
+                          {batchError.ruleCode}
                         </td>
-                        <td className="px-3 py-2 text-slate-800">{err.errorMessage}</td>
-                        <td className="px-3 py-2 text-slate-600">{err.suggestedFix}</td>
+                        <td className="px-3 py-2 text-slate-800">{batchError.errorMessage}</td>
+                        <td className="px-3 py-2 text-slate-600">{batchError.suggestedFix}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -458,12 +469,12 @@ export default function StudentIngestionPage() {
             </select>
             <select
               value={manualForm.quotaType}
-              onChange={(e) => setManualForm({ ...manualForm, quotaType: e.target.value })}
+              onChange={(event) => setManualForm({ ...manualForm, quotaType: event.target.value })}
               className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
             >
-              {['GENERAL', 'TFW', 'EWS', 'PMSSS', 'NRI', 'OCI', 'FN'].map((q) => (
-                <option key={q} value={q}>
-                  {q}
+              {QUOTA_TYPES.map((quota) => (
+                <option key={quota} value={quota}>
+                  {quota}
                 </option>
               ))}
             </select>
@@ -497,12 +508,14 @@ export default function StudentIngestionPage() {
             />
             <select
               value={manualForm.gender}
-              onChange={(e) => setManualForm({ ...manualForm, gender: e.target.value })}
+              onChange={(event) => setManualForm({ ...manualForm, gender: event.target.value })}
               className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
             >
-              <option value="MALE">MALE</option>
-              <option value="FEMALE">FEMALE</option>
-              <option value="OTHER">OTHER</option>
+              {GENDER_OPTIONS.map((genderOption) => (
+                <option key={genderOption} value={genderOption}>
+                  {genderOption}
+                </option>
+              ))}
             </select>
             <input
               placeholder="Domicile State (e.g. Maharashtra)"
@@ -540,13 +553,13 @@ export default function StudentIngestionPage() {
           {manualResult && (
             <div
               className={`mt-4 rounded-xl p-4 text-xs ring-1 ${
-                manualResult.enrollmentStatus === 'VERIFIED'
+                manualResult.enrollmentStatus === ENROLLMENT_STATUS.VERIFIED
                   ? 'bg-emerald-50 text-emerald-900 ring-emerald-200'
                   : 'bg-red-50 text-red-900 ring-red-200'
               }`}
             >
               <p className="font-bold">
-                Outcome: {manualResult.enrollmentStatus} ({manualResult.fullName})
+                Outcome: {ENROLLMENT_STATUS_LABELS[manualResult.enrollmentStatus] || manualResult.enrollmentStatus} ({manualResult.fullName})
               </p>
               <p className="mt-1">{manualResult.validationSummary}</p>
             </div>
@@ -569,50 +582,50 @@ export default function StudentIngestionPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {students.map((s) => (
-                  <tr key={s.id}>
+                {students.map((student) => (
+                  <tr key={student.id}>
                     <td className="px-4 py-3">
-                      <p className="font-bold text-slate-900">{s.fullName}</p>
+                      <p className="font-bold text-slate-900">{student.fullName}</p>
                       <p className="font-mono text-[11px] text-slate-500">
-                        APAAR: {s.apaarIdMasked} • Roll: {s.rollNumber || 'N/A'}
+                        APAAR: {student.apaarIdMasked} • Roll: {student.rollNumber || 'N/A'}
                       </p>
                     </td>
                     <td className="px-4 py-3">
-                      <p className="font-semibold text-slate-800">{s.programCode}</p>
+                      <p className="font-semibold text-slate-800">{student.programCode}</p>
                       <p className="text-[11px] text-slate-500">
-                        {s.academicYear} • {s.quotaType}
+                        {student.academicYear} • {student.quotaType}
                       </p>
                     </td>
                     <td className="px-4 py-3">
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                          s.enrollmentStatus === 'VERIFIED'
+                          student.enrollmentStatus === ENROLLMENT_STATUS.VERIFIED
                             ? 'bg-emerald-50 text-emerald-700'
-                            : s.enrollmentStatus === 'PENDING_INSTITUTION_APPROVAL'
+                            : student.enrollmentStatus === ENROLLMENT_STATUS.PENDING_INSTITUTION_APPROVAL
                             ? 'bg-amber-50 text-amber-800'
                             : 'bg-red-50 text-red-700'
                         }`}
                       >
-                        {s.enrollmentStatus}
+                        {ENROLLMENT_STATUS_LABELS[student.enrollmentStatus] || student.enrollmentStatus}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-[11px] text-slate-600">{s.ingestionSource}</td>
-                    <td className="max-w-xs px-4 py-3 text-[11px] text-slate-600">{s.validationSummary}</td>
+                    <td className="px-4 py-3 text-[11px] text-slate-600">{student.ingestionSource}</td>
+                    <td className="max-w-xs px-4 py-3 text-[11px] text-slate-600">{student.validationSummary}</td>
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-2">
-                        {(s.enrollmentStatus === 'PENDING_INSTITUTION_APPROVAL' ||
-                          s.enrollmentStatus === 'QUARANTINED') && (
+                        {(student.enrollmentStatus === ENROLLMENT_STATUS.PENDING_INSTITUTION_APPROVAL ||
+                          student.enrollmentStatus === ENROLLMENT_STATUS.QUARANTINED) && (
                           <>
                             <button
                               type="button"
-                              onClick={() => handleApprove(s.id)}
+                              onClick={() => handleApprove(student.id)}
                               className="inline-flex items-center gap-1 rounded bg-aicte-emerald px-2.5 py-1 text-[11px] font-semibold text-white"
                             >
                               <CheckCircle className="h-3 w-3" /> Approve
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleReject(s.id)}
+                              onClick={() => handleReject(student.id)}
                               className="inline-flex items-center gap-1 rounded bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white"
                             >
                               <XCircle className="h-3 w-3" /> Reject

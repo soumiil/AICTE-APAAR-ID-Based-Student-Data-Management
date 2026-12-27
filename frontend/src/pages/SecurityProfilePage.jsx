@@ -1,6 +1,9 @@
 import { Shield, KeyRound, Lock, Fingerprint } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
+/**
+ * Displays the authenticated user's decrypted identity metadata and active cryptographic controls.
+ */
 export default function SecurityProfilePage() {
   const { user } = useAuth();
 

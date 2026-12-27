@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react';
 import { Building2, RefreshCw, Search, Plus, CheckCircle2, AlertCircle, UploadCloud, DownloadCloud } from 'lucide-react';
 import { institutionApi } from '../api/institutionApi';
 import { useAuth } from '../context/AuthContext';
+import { DEFAULT_ACADEMIC_YEAR } from '../utils/constants';
 
+/**
+ * Manages AICTE institutions, approved programs, seat quotas,
+ * AICTE portal synchronization, and APAAR/ABC registry lookups.
+ */
 export default function InstitutionsPage() {
   const { user } = useAuth();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
@@ -31,7 +36,7 @@ export default function InstitutionsPage() {
     programCode: '',
     programName: '',
     level: 'UG',
-    academicYear: '2026-27',
+    academicYear: DEFAULT_ACADEMIC_YEAR,
     approvedIntake: 60,
     generalSeats: 54,
     ewsSeats: 6,
@@ -43,16 +48,16 @@ export default function InstitutionsPage() {
   const loadInstitutions = async () => {
     setLoading(true);
     try {
-      const res = await institutionApi.listInstitutions();
-      const list = res.data || [];
+      const response = await institutionApi.listInstitutions();
+      const list = response.data || [];
       setInstitutions(list);
       const preferred =
         user?.role === 'COLLEGE_ADMINISTRATION' && user?.institutionId
           ? user.institutionId
           : list[0]?.id || '';
       setSelectedInstId(preferred);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to load institutions');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Failed to load institutions');
     } finally {
       setLoading(false);
     }
@@ -61,10 +66,10 @@ export default function InstitutionsPage() {
   const loadPrograms = async (instId) => {
     if (!instId) return;
     try {
-      const res = await institutionApi.listPrograms(instId);
-      setPrograms(res.data || []);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to load programs');
+      const response = await institutionApi.listPrograms(instId);
+      setPrograms(response.data || []);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Failed to load programs');
     }
   };
 
@@ -80,11 +85,11 @@ export default function InstitutionsPage() {
   const handleAictePull = async () => {
     setError('');
     try {
-      const res = await institutionApi.pullFromAicte('2026-27');
-      setSyncResult(res.data);
+      const response = await institutionApi.pullFromAicte(DEFAULT_ACADEMIC_YEAR);
+      setSyncResult(response.data);
       await loadInstitutions();
-    } catch (err) {
-      setError(err.response?.data?.message || 'AICTE pull failed');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'AICTE pull failed');
     }
   };
 
@@ -92,30 +97,30 @@ export default function InstitutionsPage() {
     if (!selectedInstId) return;
     setError('');
     try {
-      const res = await institutionApi.pushToAicte(selectedInstId, '2026-27');
-      setSyncResult(res.data);
-    } catch (err) {
-      setError(err.response?.data?.message || 'AICTE push failed');
+      const response = await institutionApi.pushToAicte(selectedInstId, DEFAULT_ACADEMIC_YEAR);
+      setSyncResult(response.data);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'AICTE push failed');
     }
   };
 
-  const handleApaarLookup = async (e) => {
-    e.preventDefault();
+  const handleApaarLookup = async (event) => {
+    event.preventDefault();
     setError('');
     setApaarResult(null);
     try {
-      const res = await institutionApi.lookupApaar(apaarInput);
-      setApaarResult(res.data);
-    } catch (err) {
-      setError(err.response?.data?.message || 'APAAR lookup failed');
+      const response = await institutionApi.lookupApaar(apaarInput);
+      setApaarResult(response.data);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'APAAR lookup failed');
     }
   };
 
-  const handleCreateInstitution = async (e) => {
-    e.preventDefault();
+  const handleCreateInstitution = async (event) => {
+    event.preventDefault();
     setError('');
     try {
-      const res = await institutionApi.createInstitution(instForm);
+      const response = await institutionApi.createInstitution(instForm);
       setShowNewInst(false);
       setInstForm({
         aictePermanentId: '',
@@ -126,14 +131,14 @@ export default function InstitutionsPage() {
         institutionType: 'PRIVATE_UNAIDED',
       });
       await loadInstitutions();
-      setSelectedInstId(res.data.id);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to create institution');
+      setSelectedInstId(response.data.id);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Failed to create institution');
     }
   };
 
-  const handleCreateProgram = async (e) => {
-    e.preventDefault();
+  const handleCreateProgram = async (event) => {
+    event.preventDefault();
     setError('');
     try {
       const quotas = [
@@ -142,7 +147,7 @@ export default function InstitutionsPage() {
         { quotaType: 'TFW', sanctionedSeats: Number(progForm.tfwSeats) },
         { quotaType: 'PMSSS', sanctionedSeats: Number(progForm.pmsssSeats) },
         { quotaType: 'NRI', sanctionedSeats: Number(progForm.nriSeats) },
-      ].filter((q) => q.sanctionedSeats > 0);
+      ].filter((quota) => quota.sanctionedSeats > 0);
 
       await institutionApi.createProgram(selectedInstId, {
         programCode: progForm.programCode,
@@ -154,12 +159,12 @@ export default function InstitutionsPage() {
       });
       setShowNewProg(false);
       await loadPrograms(selectedInstId);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to create program');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Failed to create program');
     }
   };
 
-  const selectedInst = institutions.find((i) => i.id === selectedInstId);
+  const selectedInst = institutions.find((institution) => institution.id === selectedInstId);
 
   return (
     <div className="space-y-6">

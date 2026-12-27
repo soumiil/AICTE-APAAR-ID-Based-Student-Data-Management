@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Shield, Lock, FileSearch, Building2, UserCheck, Key } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { ROUTES } from '../utils/constants';
 
 const ROLE_CAPABILITIES = {
   SUPER_ADMIN: [
@@ -27,6 +28,10 @@ const ROLE_CAPABILITIES = {
   ],
 };
 
+/**
+ * Role-specific landing workspace displaying quick navigation actions,
+ * security posture cards, and authorized RBAC capabilities.
+ */
 export default function RoleWorkspacePage() {
   const { user } = useAuth();
   const capabilities = ROLE_CAPABILITIES[user?.role] || [];
@@ -48,7 +53,7 @@ export default function RoleWorkspacePage() {
           <div className="flex flex-wrap gap-2">
             {user?.role === 'SUPER_ADMIN' && (
               <Link
-                to="/bureau-analytics"
+                to={ROUTES.BUREAU_ANALYTICS}
                 className="inline-flex items-center gap-2 rounded-xl bg-aicte-blue px-4 py-2.5 text-sm font-semibold text-white shadow transition hover:bg-blue-700"
               >
                 Bureau Dashboard
@@ -56,7 +61,7 @@ export default function RoleWorkspacePage() {
             )}
             {user?.role === 'COLLEGE_ADMINISTRATION' && (
               <Link
-                to="/students-ingestion"
+                to={ROUTES.STUDENTS_INGESTION}
                 className="inline-flex items-center gap-2 rounded-xl bg-aicte-blue px-4 py-2.5 text-sm font-semibold text-white shadow transition hover:bg-blue-700"
               >
                 Student Ingestion & Validation
@@ -64,7 +69,7 @@ export default function RoleWorkspacePage() {
             )}
             {user?.role === 'STUDENT' && (
               <Link
-                to="/student-portal"
+                to={ROUTES.STUDENT_PORTAL}
                 className="inline-flex items-center gap-2 rounded-xl bg-aicte-emerald px-4 py-2.5 text-sm font-semibold text-white shadow transition hover:bg-emerald-700"
               >
                 My Credentials & DPDP Consent
@@ -72,7 +77,7 @@ export default function RoleWorkspacePage() {
             )}
             {user?.role === 'EXTERNAL_VERIFIER' && (
               <Link
-                to="/verify"
+                to={ROUTES.VERIFY}
                 className="inline-flex items-center gap-2 rounded-xl bg-aicte-emerald px-4 py-2.5 text-sm font-semibold text-white shadow transition hover:bg-emerald-700"
               >
                 Open Verification Portal
@@ -80,7 +85,7 @@ export default function RoleWorkspacePage() {
             )}
             {(user?.role === 'SUPER_ADMIN' || user?.role === 'COLLEGE_ADMINISTRATION') && (
               <Link
-                to="/audit-trail"
+                to={ROUTES.AUDIT_TRAIL}
                 className="inline-flex items-center gap-2 rounded-xl bg-aicte-saffron px-4 py-2.5 text-sm font-semibold text-white shadow transition hover:bg-orange-700"
               >
                 <FileSearch className="h-4 w-4" />
@@ -150,10 +155,10 @@ export default function RoleWorkspacePage() {
           </h3>
         </div>
         <ul className="mt-4 space-y-2.5">
-          {capabilities.map((cap, idx) => (
-            <li key={idx} className="flex items-start gap-2.5 text-sm text-slate-700">
+          {capabilities.map((capability, index) => (
+            <li key={index} className="flex items-start gap-2.5 text-sm text-slate-700">
               <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-aicte-emerald" />
-              <span>{cap}</span>
+              <span>{capability}</span>
             </li>
           ))}
         </ul>

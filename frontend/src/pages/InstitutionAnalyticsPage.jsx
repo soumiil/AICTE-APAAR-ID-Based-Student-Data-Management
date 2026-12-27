@@ -13,7 +13,12 @@ import { Activity, AlertTriangle, CheckCircle2, Clock } from 'lucide-react';
 import { analyticsApi } from '../api/analyticsApi';
 import { institutionApi } from '../api/institutionApi';
 import { useAuth } from '../context/AuthContext';
+import { DEFAULT_ACADEMIC_YEAR } from '../utils/constants';
 
+/**
+ * Institution-level analytics dashboard displaying seat-fill progress,
+ * quota utilization charts, and validation rule error breakdowns.
+ */
 export default function InstitutionAnalyticsPage() {
   const { user } = useAuth();
   const [institutions, setInstitutions] = useState([]);
@@ -22,8 +27,8 @@ export default function InstitutionAnalyticsPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    institutionApi.listInstitutions().then((res) => {
-      const list = res.data || [];
+    institutionApi.listInstitutions().then((response) => {
+      const list = response.data || [];
       setInstitutions(list);
       if (!selectedInstId && list.length > 0) {
         setSelectedInstId(user?.institutionId || list[0].id);
@@ -36,9 +41,11 @@ export default function InstitutionAnalyticsPage() {
     if (!selectedInstId) return;
     setError('');
     analyticsApi
-      .getInstitutionDashboard(selectedInstId, '2026-27')
-      .then((res) => setDashboard(res.data))
-      .catch((err) => setError(err.response?.data?.message || 'Failed to load institution analytics'));
+      .getInstitutionDashboard(selectedInstId, DEFAULT_ACADEMIC_YEAR)
+      .then((response) => setDashboard(response.data))
+      .catch((requestError) =>
+        setError(requestError.response?.data?.message || 'Failed to load institution analytics')
+      );
   }, [selectedInstId]);
 
   const errorChartData = dashboard
@@ -57,12 +64,12 @@ export default function InstitutionAnalyticsPage() {
         <select
           disabled={user?.role === 'COLLEGE_ADMINISTRATION'}
           value={selectedInstId}
-          onChange={(e) => setSelectedInstId(e.target.value)}
+          onChange={(event) => setSelectedInstId(event.target.value)}
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold"
         >
-          {institutions.map((i) => (
-            <option key={i.id} value={i.id}>
-              {i.name}
+          {institutions.map((institution) => (
+            <option key={institution.id} value={institution.id}>
+              {institution.name}
             </option>
           ))}
         </select>
