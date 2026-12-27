@@ -1,8 +1,23 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ShieldCheck, KeyRound, Lock, UserPlus, LogIn, CheckCircle2, AlertCircle, Zap } from 'lucide-react';
+import {
+  ShieldCheck,
+  KeyRound,
+  Lock,
+  UserPlus,
+  LogIn,
+  CheckCircle2,
+  AlertCircle,
+  Zap,
+  Eye,
+  EyeOff,
+  Loader2,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ROUTES } from '../utils/constants';
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Handles user sign-in, multi-factor OTP verification, and new account registration.
@@ -15,6 +30,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
 
   // Login form
   const [email, setEmail] = useState('');
@@ -28,6 +44,7 @@ export default function LoginPage() {
   const [otpInput, setOtpInput] = useState('');
 
   // Register form
+  const [showRegPassword, setShowRegPassword] = useState(false);
   const [regForm, setRegForm] = useState({
     fullName: '',
     email: '',
@@ -39,10 +56,70 @@ export default function LoginPage() {
     organizationName: '',
   });
 
+  const clearFieldError = (field) => {
+    setFieldErrors((previous) => {
+      if (!previous[field]) return previous;
+      const next = { ...previous };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const validateLogin = () => {
+    const nextErrors = {};
+    if (!EMAIL_REGEX.test(email.trim())) {
+      nextErrors.loginEmail = 'Enter a valid official email address.';
+    }
+    if (!password) {
+      nextErrors.loginPassword = 'Password is required.';
+    }
+    setFieldErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const validateMfa = () => {
+    const nextErrors = {};
+    if (!/^\d{6}$/.test(otpInput.trim())) {
+      nextErrors.otpInput = 'Enter a valid 6-digit numeric OTP code.';
+    }
+    setFieldErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const validateRegister = () => {
+    const nextErrors = {};
+    if (regForm.fullName.trim().length < 2) {
+      nextErrors.regFullName = 'Full name must be at least 2 characters.';
+    }
+    if (!EMAIL_REGEX.test(regForm.email.trim())) {
+      nextErrors.regEmail = 'Enter a valid email address.';
+    }
+    if (regForm.password.length < 8) {
+      nextErrors.regPassword = 'Password must be at least 8 characters long.';
+    }
+    if (regForm.phone.trim() && !/^\+?[\d\s-]{8,15}$/.test(regForm.phone.trim())) {
+      nextErrors.regPhone = 'Enter a valid phone number (8–15 digits).';
+    }
+    if (regForm.role === 'COLLEGE_ADMINISTRATION') {
+      if (!regForm.institutionId.trim()) {
+        nextErrors.regInstitutionId = 'Institution Tenant UUID is required for college admins.';
+      } else if (!UUID_REGEX.test(regForm.institutionId.trim())) {
+        nextErrors.regInstitutionId = 'Enter a valid UUID (e.g. 550e8400-e29b-41d4-a716-446655440000).';
+      }
+    }
+    if (regForm.role === 'STUDENT' && regForm.apaarId.trim() && !/^\d{12}$/.test(regForm.apaarId.trim())) {
+      nextErrors.regApaarId = 'APAAR ID must be exactly 12 digits.';
+    }
+    setFieldErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
   const handleLoginSubmit = async (event) => {
     event.preventDefault();
     setError('');
     setSuccessMsg('');
+    if (!validateLogin()) return;
+
     setLoading(true);
     try {
       const result = await login(email.trim(), password);
@@ -50,6 +127,7 @@ export default function LoginPage() {
         setChallengeToken(result.challengeToken);
         setSimulatedOtp(result.simulatedOtp || '');
         setOtpInput(result.simulatedOtp || '');
+        setFieldErrors({});
         setMode('mfa');
       } else {
         navigate(ROUTES.WORKSPACE);
@@ -64,9 +142,11 @@ export default function LoginPage() {
   const handleMfaSubmit = async (event) => {
     event.preventDefault();
     setError('');
+    if (!validateMfa()) return;
+
     setLoading(true);
     try {
-      await verifyMfa(challengeToken, otpInput);
+      await verifyMfa(challengeToken, otpInput.trim());
       navigate(ROUTES.WORKSPACE);
     } catch (requestError) {
       setError(requestError.response?.data?.message || 'OTP verification failed.');
@@ -79,14 +159,8 @@ export default function LoginPage() {
     event.preventDefault();
     setError('');
     setSuccessMsg('');
-    if (regForm.password.length < 8) {
-      setError('Password must be at least 8 characters long.');
-      return;
-    }
-    if (regForm.apaarId && !/^\d{12}$/.test(regForm.apaarId.trim())) {
-      setError('APAAR ID must be exactly 12 digits.');
-      return;
-    }
+    if (!validateRegister()) return;
+
     setLoading(true);
     try {
       const payload = {
@@ -106,6 +180,7 @@ export default function LoginPage() {
       setSuccessMsg('Account registered with AES-256-GCM encrypted PII. You can now sign in.');
       setEmail(regForm.email);
       setPassword(regForm.password);
+      setFieldErrors({});
       setMode('login');
     } catch (requestError) {
       setError(requestError.response?.data?.message || 'Registration failed.');
@@ -117,6 +192,7 @@ export default function LoginPage() {
   const generateSampleUuid = () => {
     if (crypto.randomUUID) {
       setRegForm((previous) => ({ ...previous, institutionId: crypto.randomUUID() }));
+      clearFieldError('regInstitutionId');
     }
   };
 
@@ -201,6 +277,7 @@ export default function LoginPage() {
                 onClick={() => {
                   setMode('login');
                   setError('');
+                  setFieldErrors({});
                 }}
                 className={`relative z-10 flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors duration-200 ${
                   mode === 'login' ? 'text-slate-900' : 'text-slate-600 hover:text-slate-800'
@@ -214,6 +291,7 @@ export default function LoginPage() {
                 onClick={() => {
                   setMode('register');
                   setError('');
+                  setFieldErrors({});
                 }}
                 className={`relative z-10 flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors duration-200 ${
                   mode === 'register' ? 'text-slate-900' : 'text-slate-600 hover:text-slate-800'
@@ -240,47 +318,69 @@ export default function LoginPage() {
           )}
 
           {mode === 'login' && (
-            <form onSubmit={handleLoginSubmit} className="space-y-4">
+            <form onSubmit={handleLoginSubmit} noValidate className="space-y-4">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   Official Email Address
                 </label>
                 <input
                   type="email"
-                  required
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(event) => {
+                    setEmail(event.target.value);
+                    clearFieldError('loginEmail');
+                  }}
                   placeholder="admin@aicte-india.org"
-                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-aicte-blue focus:outline-none focus:ring-2 focus:ring-blue-100"
+                  className={`w-full rounded-lg border px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 ${
+                    fieldErrors.loginEmail
+                      ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
+                      : 'border-slate-300 focus:border-aicte-blue focus:ring-blue-100'
+                  }`}
                 />
+                {fieldErrors.loginEmail && (
+                  <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.loginEmail}</p>
+                )}
               </div>
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   Password
                 </label>
-                <input
-                  type={showPassword ? "text" : "password"}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-sm focus:border-aicte-blue focus:outline-none focus:ring-2 focus:ring-blue-100"
-                />
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(event) => {
+                      setPassword(event.target.value);
+                      clearFieldError('loginPassword');
+                    }}
+                    placeholder="••••••••"
+                    className={`w-full rounded-lg border py-2.5 pl-3.5 pr-10 text-sm focus:outline-none focus:ring-2 ${
+                      fieldErrors.loginPassword
+                        ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
+                        : 'border-slate-300 focus:border-aicte-blue focus:ring-blue-100'
+                    }`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 transition hover:text-slate-700"
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                {fieldErrors.loginPassword && (
+                  <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.loginPassword}</p>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="mt-2 text-xs font-semibold text-blue-600 hover:underline"
-              >
-                {showPassword ? "Hide Password" : "Show Password"}
-              </button>
 
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-lg bg-aicte-navy py-2.5 text-sm font-semibold text-white transition hover:bg-blue-900 disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-aicte-navy py-2.5 text-sm font-semibold text-white transition hover:bg-blue-900 disabled:cursor-not-allowed disabled:opacity-60"
               >
+                {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {loading ? 'Authenticating...' : 'Continue to Portal'}
               </button>
 
@@ -330,7 +430,7 @@ export default function LoginPage() {
           )}
 
           {mode === 'mfa' && (
-            <form onSubmit={handleMfaSubmit} className="space-y-4">
+            <form onSubmit={handleMfaSubmit} noValidate className="space-y-4">
               {simulatedOtp && (
                 <div className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800 ring-1 ring-amber-200">
                   <p className="font-semibold">Simulated Local Dev MFA OTP:</p>
@@ -346,32 +446,43 @@ export default function LoginPage() {
                 </label>
                 <input
                   type="text"
-                  required
                   maxLength={6}
-                  pattern="\d{6}"
                   value={otpInput}
-                  onChange={(e) => setOtpInput(e.target.value)}
+                  onChange={(event) => {
+                    setOtpInput(event.target.value);
+                    clearFieldError('otpInput');
+                  }}
                   placeholder="123456"
-                  className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-center font-mono text-lg tracking-widest focus:border-aicte-blue focus:outline-none focus:ring-2 focus:ring-blue-100"
+                  className={`w-full rounded-lg border px-3.5 py-2.5 text-center font-mono text-lg tracking-widest focus:outline-none focus:ring-2 ${
+                    fieldErrors.otpInput
+                      ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
+                      : 'border-slate-300 focus:border-aicte-blue focus:ring-blue-100'
+                  }`}
                 />
+                {fieldErrors.otpInput && (
+                  <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.otpInput}</p>
+                )}
               </div>
 
               <div className="flex gap-2">
                 <button
                   type="button"
+                  disabled={loading}
                   onClick={() => {
                     setMode('login');
                     setError('');
+                    setFieldErrors({});
                   }}
-                  className="w-1/3 rounded-lg border border-slate-300 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  className="w-1/3 rounded-lg border border-slate-300 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   Back
                 </button>
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-2/3 rounded-lg bg-aicte-emerald py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
+                  className="flex w-2/3 items-center justify-center gap-2 rounded-lg bg-aicte-emerald py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
+                  {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                   {loading ? 'Verifying...' : 'Verify OTP & Sign In'}
                 </button>
               </div>
@@ -379,19 +490,28 @@ export default function LoginPage() {
           )}
 
           {mode === 'register' && (
-            <form onSubmit={handleRegisterSubmit} className="space-y-3">
+            <form onSubmit={handleRegisterSubmit} noValidate className="space-y-3">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
                   Full Name
                 </label>
                 <input
                   type="text"
-                  required
                   value={regForm.fullName}
-                  onChange={(e) => setRegForm({ ...regForm, fullName: e.target.value })}
+                  onChange={(event) => {
+                    setRegForm({ ...regForm, fullName: event.target.value });
+                    clearFieldError('regFullName');
+                  }}
                   placeholder="Dr. Ananya Sharma"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-aicte-blue focus:outline-none"
+                  className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${
+                    fieldErrors.regFullName
+                      ? 'border-red-400 focus:border-red-500'
+                      : 'border-slate-300 focus:border-aicte-blue'
+                  }`}
                 />
+                {fieldErrors.regFullName && (
+                  <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.regFullName}</p>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -401,12 +521,21 @@ export default function LoginPage() {
                   </label>
                   <input
                     type="email"
-                    required
                     value={regForm.email}
-                    onChange={(e) => setRegForm({ ...regForm, email: e.target.value })}
+                    onChange={(event) => {
+                      setRegForm({ ...regForm, email: event.target.value });
+                      clearFieldError('regEmail');
+                    }}
                     placeholder="user@institute.edu"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-aicte-blue focus:outline-none"
+                    className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${
+                      fieldErrors.regEmail
+                        ? 'border-red-400 focus:border-red-500'
+                        : 'border-slate-300 focus:border-aicte-blue'
+                    }`}
                   />
+                  {fieldErrors.regEmail && (
+                    <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.regEmail}</p>
+                  )}
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
@@ -415,10 +544,20 @@ export default function LoginPage() {
                   <input
                     type="text"
                     value={regForm.phone}
-                    onChange={(e) => setRegForm({ ...regForm, phone: e.target.value })}
+                    onChange={(event) => {
+                      setRegForm({ ...regForm, phone: event.target.value });
+                      clearFieldError('regPhone');
+                    }}
                     placeholder="+919876543210"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-aicte-blue focus:outline-none"
+                    className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none ${
+                      fieldErrors.regPhone
+                        ? 'border-red-400 focus:border-red-500'
+                        : 'border-slate-300 focus:border-aicte-blue'
+                    }`}
                   />
+                  {fieldErrors.regPhone && (
+                    <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.regPhone}</p>
+                  )}
                 </div>
               </div>
 
@@ -429,8 +568,12 @@ export default function LoginPage() {
                   </label>
                   <select
                     value={regForm.role}
-                    onChange={(e) => setRegForm({ ...regForm, role: e.target.value })}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-aicte-blue focus:outline-none"
+                    onChange={(event) => {
+                      setRegForm({ ...regForm, role: event.target.value });
+                      clearFieldError('regInstitutionId');
+                      clearFieldError('regApaarId');
+                    }}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-aicte-blue focus:outline-none"
                   >
                     <option value="SUPER_ADMIN">SUPER_ADMIN (MFA)</option>
                     <option value="COLLEGE_ADMINISTRATION">COLLEGE_ADMINISTRATION (MFA)</option>
@@ -442,15 +585,33 @@ export default function LoginPage() {
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
                     Password (min 8)
                   </label>
-                  <input
-                    type="password"
-                    required
-                    minLength={8}
-                    value={regForm.password}
-                    onChange={(e) => setRegForm({ ...regForm, password: e.target.value })}
-                    placeholder="••••••••"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-aicte-blue focus:outline-none"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showRegPassword ? 'text' : 'password'}
+                      value={regForm.password}
+                      onChange={(event) => {
+                        setRegForm({ ...regForm, password: event.target.value });
+                        clearFieldError('regPassword');
+                      }}
+                      placeholder="••••••••"
+                      className={`w-full rounded-lg border py-2 pl-3 pr-9 text-sm focus:outline-none ${
+                        fieldErrors.regPassword
+                          ? 'border-red-400 focus:border-red-500'
+                          : 'border-slate-300 focus:border-aicte-blue'
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowRegPassword(!showRegPassword)}
+                      aria-label={showRegPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 transition hover:text-slate-700"
+                    >
+                      {showRegPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {fieldErrors.regPassword && (
+                    <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.regPassword}</p>
+                  )}
                 </div>
               </div>
 
@@ -470,12 +631,21 @@ export default function LoginPage() {
                   </div>
                   <input
                     type="text"
-                    required
                     value={regForm.institutionId}
-                    onChange={(e) => setRegForm({ ...regForm, institutionId: e.target.value })}
+                    onChange={(event) => {
+                      setRegForm({ ...regForm, institutionId: event.target.value });
+                      clearFieldError('regInstitutionId');
+                    }}
                     placeholder="e.g. 550e8400-e29b-41d4-a716-446655440000"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs focus:border-aicte-blue focus:outline-none"
+                    className={`w-full rounded-lg border px-3 py-2 font-mono text-xs focus:outline-none ${
+                      fieldErrors.regInstitutionId
+                        ? 'border-red-400 focus:border-red-500'
+                        : 'border-slate-300 focus:border-aicte-blue'
+                    }`}
                   />
+                  {fieldErrors.regInstitutionId && (
+                    <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.regInstitutionId}</p>
+                  )}
                 </div>
               )}
 
@@ -488,10 +658,20 @@ export default function LoginPage() {
                     type="text"
                     maxLength={12}
                     value={regForm.apaarId}
-                    onChange={(e) => setRegForm({ ...regForm, apaarId: e.target.value })}
+                    onChange={(event) => {
+                      setRegForm({ ...regForm, apaarId: event.target.value });
+                      clearFieldError('regApaarId');
+                    }}
                     placeholder="123456789012"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm focus:border-aicte-blue focus:outline-none"
+                    className={`w-full rounded-lg border px-3 py-2 font-mono text-sm focus:outline-none ${
+                      fieldErrors.regApaarId
+                        ? 'border-red-400 focus:border-red-500'
+                        : 'border-slate-300 focus:border-aicte-blue'
+                    }`}
                   />
+                  {fieldErrors.regApaarId && (
+                    <p className="mt-1 text-xs font-medium text-red-600">{fieldErrors.regApaarId}</p>
+                  )}
                 </div>
               )}
 
@@ -503,7 +683,7 @@ export default function LoginPage() {
                   <input
                     type="text"
                     value={regForm.organizationName}
-                    onChange={(e) => setRegForm({ ...regForm, organizationName: e.target.value })}
+                    onChange={(event) => setRegForm({ ...regForm, organizationName: event.target.value })}
                     placeholder="TCS / Infosys Background Verification"
                     className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-aicte-blue focus:outline-none"
                   />
@@ -513,8 +693,9 @@ export default function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-lg bg-aicte-blue py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-60"
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-aicte-blue py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
               >
+                {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                 {loading ? 'Registering...' : 'Create Encrypted Account'}
               </button>
             </form>
