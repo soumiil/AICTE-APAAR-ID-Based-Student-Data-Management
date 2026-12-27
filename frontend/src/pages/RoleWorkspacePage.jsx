@@ -41,7 +41,7 @@ export default function RoleWorkspacePage() {
       <div className="rounded-2xl bg-gradient-to-r from-aicte-navy to-blue-900 p-6 text-white shadow-lg">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-orange-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-orange-200 ring-1 ring-white/20">
               <UserCheck className="h-3.5 w-3.5" />
               Active Session: {user?.role}
             </span>

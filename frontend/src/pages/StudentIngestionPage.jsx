@@ -8,10 +8,14 @@ import {
   Download,
   AlertTriangle,
   Send,
+  Users,
+  Loader2,
 } from 'lucide-react';
 import { institutionApi } from '../api/institutionApi';
 import { studentApi } from '../api/studentApi';
 import { useAuth } from '../context/AuthContext';
+import EmptyState from '../components/EmptyState';
+import StatusBadge from '../components/StatusBadge';
 import {
   DEFAULT_ACADEMIC_YEAR,
   ENROLLMENT_STATUS,
@@ -36,6 +40,7 @@ export default function StudentIngestionPage() {
 
   // Bulk upload & batches
   const [file, setFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
   const [batches, setBatches] = useState([]);
   const [selectedBatchErrors, setSelectedBatchErrors] = useState([]);
   const [selectedBatchId, setSelectedBatchId] = useState(null);
@@ -105,6 +110,7 @@ export default function StudentIngestionPage() {
     if (!file || !selectedInstId) return;
     setError('');
     setBanner('');
+    setUploading(true);
     try {
       const response = await studentApi.bulkUpload(selectedInstId, file);
       const batch = response.data;
@@ -118,6 +124,8 @@ export default function StudentIngestionPage() {
       }
     } catch (requestError) {
       setError(requestError.response?.data?.message || 'Bulk upload failed');
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -310,87 +318,98 @@ export default function StudentIngestionPage() {
               <input
                 type="file"
                 accept=".csv,.xlsx,.xls"
+                aria-label="Select CSV or Excel student batch file"
                 onChange={(e) => setFile(e.target.files?.[0] || null)}
-                className="text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-aicte-blue"
+                className="text-xs text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-aicte-blue"
               />
+              {file && (
+                <span className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+                  Selected: {file.name} ({Math.max(1, Math.round(file.size / 1024))} KB)
+                </span>
+              )}
               <button
                 type="submit"
-                disabled={!file}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-aicte-blue px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                disabled={!file || uploading}
+                aria-label="Validate and ingest batch file"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-aicte-blue px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Upload className="h-4 w-4" />
-                Validate & Ingest Batch
+                {uploading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Upload className="h-4 w-4" />
+                )}
+                {uploading ? 'Validating & Ingesting...' : 'Validate & Ingest Batch'}
               </button>
             </form>
           </div>
 
           <div className="glass-table-wrap rounded-xl p-5">
             <h3 className="mb-3 text-sm font-bold text-slate-900">Batch Job History</h3>
-            <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-              <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                <thead className="bg-slate-50 font-semibold text-slate-600">
-                  <tr>
-                    <th className="px-3 py-2">File / Source</th>
-                    <th className="px-3 py-2">Status</th>
-                    <th className="px-3 py-2">Total</th>
-                    <th className="px-3 py-2">Valid</th>
-                    <th className="px-3 py-2">Invalid</th>
-                    <th className="px-3 py-2">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {batches.map((b) => (
-                    <tr key={b.id}>
-                      <td className="px-3 py-2.5">
-                        <p className="font-semibold text-slate-900">{b.fileName}</p>
-                        <p className="text-[11px] text-slate-500">{b.sourceType}</p>
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <span
-                          className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
-                            b.status === 'COMPLETED'
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : 'bg-amber-50 text-amber-800'
-                          }`}
-                        >
-                          {b.status}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2.5 font-mono">{b.totalRows}</td>
-                      <td className="px-3 py-2.5 font-mono text-emerald-700">{b.validRows}</td>
-                      <td className="px-3 py-2.5 font-mono text-red-600">{b.invalidRows}</td>
-                      <td className="px-3 py-2.5">
-                        {b.invalidRows > 0 && (
-                          <div className="flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              onClick={() => handleViewBatchErrors(b.id)}
-                              className="text-aicte-blue font-semibold hover:underline"
-                            >
-                              Inspect Errors
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDownloadErrors(b.id, 'csv')}
-                              className="text-slate-700 font-semibold hover:underline"
-                            >
-                              CSV
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDownloadErrors(b.id, 'xlsx')}
-                              className="text-slate-700 font-semibold hover:underline"
-                            >
-                              XLSX
-                            </button>
-                          </div>
-                        )}
-                      </td>
+            {batches.length === 0 ? (
+              <EmptyState
+                icon={FileSpreadsheet}
+                title="No batch jobs yet"
+                subtitle="Upload a CSV or Excel (.xlsx) file above to run 6-rule student validation."
+              />
+            ) : (
+              <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+                  <thead className="bg-slate-100/90 font-semibold text-slate-700">
+                    <tr>
+                      <th className="px-3 py-2.5">File / Source</th>
+                      <th className="px-3 py-2.5">Status</th>
+                      <th className="px-3 py-2.5">Total</th>
+                      <th className="px-3 py-2.5">Valid</th>
+                      <th className="px-3 py-2.5">Invalid</th>
+                      <th className="px-3 py-2.5">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {batches.map((b) => (
+                      <tr key={b.id} className="hover:bg-slate-50/80">
+                        <td className="px-3 py-2.5">
+                          <p className="font-semibold text-slate-900">{b.fileName}</p>
+                          <p className="text-[11px] text-slate-600">{b.sourceType}</p>
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <StatusBadge status={b.status} />
+                        </td>
+                        <td className="px-3 py-2.5 font-mono text-slate-800">{b.totalRows}</td>
+                        <td className="px-3 py-2.5 font-mono font-semibold text-emerald-700">{b.validRows}</td>
+                        <td className="px-3 py-2.5 font-mono font-semibold text-red-700">{b.invalidRows}</td>
+                        <td className="px-3 py-2.5">
+                          {b.invalidRows > 0 && (
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleViewBatchErrors(b.id)}
+                                className="font-semibold text-aicte-blue hover:underline"
+                              >
+                                Inspect Errors
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadErrors(b.id, 'csv')}
+                                className="font-semibold text-slate-700 hover:underline"
+                              >
+                                CSV
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadErrors(b.id, 'xlsx')}
+                                className="font-semibold text-slate-700 hover:underline"
+                              >
+                                XLSX
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
           {selectedBatchErrors.length > 0 && (
@@ -568,77 +587,78 @@ export default function StudentIngestionPage() {
       )}
 
       {activeTab === 'queue' && (
-        <div className="glass-table-wrap overflow-hidden rounded-xl">
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 bg-white/95 text-left text-xs">
-              <thead className="bg-slate-50 font-semibold text-slate-600">
-                <tr>
-                  <th className="px-4 py-3">Student</th>
-                  <th className="px-4 py-3">Program / Quota</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Source</th>
-                  <th className="px-4 py-3">Validation Summary</th>
-                  <th className="px-4 py-3">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {students.map((student) => (
-                  <tr key={student.id}>
-                    <td className="px-4 py-3">
-                      <p className="font-bold text-slate-900">{student.fullName}</p>
-                      <p className="font-mono text-[11px] text-slate-500">
-                        APAAR: {student.apaarIdMasked} • Roll: {student.rollNumber || 'N/A'}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-slate-800">{student.programCode}</p>
-                      <p className="text-[11px] text-slate-500">
-                        {student.academicYear} • {student.quotaType}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                          student.enrollmentStatus === ENROLLMENT_STATUS.VERIFIED
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : student.enrollmentStatus === ENROLLMENT_STATUS.PENDING_INSTITUTION_APPROVAL
-                            ? 'bg-amber-50 text-amber-800'
-                            : 'bg-red-50 text-red-700'
-                        }`}
-                      >
-                        {ENROLLMENT_STATUS_LABELS[student.enrollmentStatus] || student.enrollmentStatus}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-[11px] text-slate-600">{student.ingestionSource}</td>
-                    <td className="max-w-xs px-4 py-3 text-[11px] text-slate-600">{student.validationSummary}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-2">
-                        {(student.enrollmentStatus === ENROLLMENT_STATUS.PENDING_INSTITUTION_APPROVAL ||
-                          student.enrollmentStatus === ENROLLMENT_STATUS.QUARANTINED) && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleApprove(student.id)}
-                              className="inline-flex items-center gap-1 rounded bg-aicte-emerald px-2.5 py-1 text-[11px] font-semibold text-white"
-                            >
-                              <CheckCircle className="h-3 w-3" /> Approve
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleReject(student.id)}
-                              className="inline-flex items-center gap-1 rounded bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white"
-                            >
-                              <XCircle className="h-3 w-3" /> Reject
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
+        <div className="glass-table-wrap overflow-hidden rounded-xl p-5">
+          {students.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title="No student records found"
+              subtitle="Ingest students via bulk CSV/XLSX upload, manual entry, or ERP webhook sync."
+            />
+          ) : (
+            <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+              <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+                <thead className="bg-slate-100/90 font-semibold text-slate-700">
+                  <tr>
+                    <th className="px-4 py-3">Student</th>
+                    <th className="px-4 py-3">Program / Quota</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Source</th>
+                    <th className="px-4 py-3">Validation Summary</th>
+                    <th className="px-4 py-3">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {students.map((student) => (
+                    <tr key={student.id} className="hover:bg-slate-50/80">
+                      <td className="px-4 py-3">
+                        <p className="font-bold text-slate-900">{student.fullName}</p>
+                        <p className="font-mono text-[11px] text-slate-600">
+                          APAAR: {student.apaarIdMasked} • Roll: {student.rollNumber || 'N/A'}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-slate-800">{student.programCode}</p>
+                        <p className="text-[11px] text-slate-600">
+                          {student.academicYear} • {student.quotaType}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusBadge
+                          status={student.enrollmentStatus}
+                          label={ENROLLMENT_STATUS_LABELS[student.enrollmentStatus] || student.enrollmentStatus}
+                        />
+                      </td>
+                      <td className="px-4 py-3 text-[11px] text-slate-700">{student.ingestionSource}</td>
+                      <td className="max-w-xs px-4 py-3 text-[11px] text-slate-700">{student.validationSummary}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-2">
+                          {(student.enrollmentStatus === ENROLLMENT_STATUS.PENDING_INSTITUTION_APPROVAL ||
+                            student.enrollmentStatus === ENROLLMENT_STATUS.QUARANTINED) && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleApprove(student.id)}
+                                className="inline-flex items-center gap-1 rounded bg-aicte-emerald px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-emerald-700"
+                              >
+                                <CheckCircle className="h-3 w-3" /> Approve
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleReject(student.id)}
+                                className="inline-flex items-center gap-1 rounded bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-red-700"
+                              >
+                                <XCircle className="h-3 w-3" /> Reject
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
