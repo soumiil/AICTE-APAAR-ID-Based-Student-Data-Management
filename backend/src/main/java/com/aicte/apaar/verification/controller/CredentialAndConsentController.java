@@ -100,8 +100,11 @@ public class CredentialAndConsentController {
     @GetMapping("/consents/student/{studentRecordId}")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'COLLEGE_ADMINISTRATION', 'STUDENT')")
     @Operation(summary = "List DPDP consents for a specific student record")
-    public ApiResponse<List<StudentConsent>> listConsentsForRecord(@PathVariable UUID studentRecordId) {
-        return ApiResponse.ok(consentService.listConsentsForStudentRecord(studentRecordId));
+    public ApiResponse<List<StudentConsent>> listConsentsForRecord(
+            @PathVariable UUID studentRecordId,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        return ApiResponse.ok(consentService.listConsentsForStudentRecord(studentRecordId, principal));
     }
 
     @GetMapping(value = "/jwks.json", produces = MediaType.APPLICATION_JSON_VALUE)
