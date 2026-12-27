@@ -201,7 +201,7 @@ export default function StudentPortalPage() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Verifiable Credential & QR Card */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <div className="glass-card rounded-xl p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <Award className="h-4 w-4 text-aicte-saffron" />
@@ -271,7 +271,7 @@ export default function StudentPortalPage() {
         </div>
 
         {/* DPDP Consent Manager */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <div className="glass-card rounded-xl p-5 space-y-4">
           <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
             <ShieldCheck className="h-4 w-4 text-aicte-emerald" />
             <h2 className="text-sm font-bold text-slate-900">DPDP Consent Control Center</h2>
@@ -335,7 +335,7 @@ export default function StudentPortalPage() {
       </div>
 
       {/* Self-Service Submission Form */}
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="glass-panel rounded-xl p-6">
         <h2 className="mb-4 text-sm font-bold text-slate-900">Submit / Update APAAR Self-Service Profile</h2>
         <form onSubmit={handleSubmitProfile} className="grid gap-3 md:grid-cols-3">
           <select

@@ -79,7 +79,7 @@ export default function VerificationPortalPage() {
         )}
       </div>
 
-      <form onSubmit={handleVerify} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+      <form onSubmit={handleVerify} className="glass-panel rounded-2xl p-6 space-y-4">
         <div className="grid gap-3 md:grid-cols-3">
           <div className="md:col-span-2">
             <label className="mb-1 block text-xs font-semibold text-slate-700">
@@ -90,7 +90,7 @@ export default function VerificationPortalPage() {
               value={lookupKey}
               onChange={(e) => setLookupKey(e.target.value)}
               placeholder="e.g. 100000000016 or AICTE-APAAR|HASH:..."
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 font-mono text-xs focus:border-aicte-blue focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-xs focus:border-aicte-blue focus:outline-none"
             />
           </div>
           <div>
@@ -101,7 +101,7 @@ export default function VerificationPortalPage() {
               value={consentToken}
               onChange={(e) => setConsentToken(e.target.value)}
               placeholder="DPDP-..."
-              className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 font-mono text-xs focus:border-aicte-blue focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-xs focus:border-aicte-blue focus:outline-none"
             />
           </div>
         </div>

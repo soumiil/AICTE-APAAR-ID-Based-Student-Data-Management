@@ -280,7 +280,7 @@ export default function StudentIngestionPage() {
 
       {activeTab === 'bulk' && (
         <div className="space-y-6">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="glass-card rounded-xl p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Upload Standardized CSV or Excel (.xlsx)</h3>
@@ -324,9 +324,9 @@ export default function StudentIngestionPage() {
             </form>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="glass-table-wrap rounded-xl p-5">
             <h3 className="mb-3 text-sm font-bold text-slate-900">Batch Job History</h3>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
               <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
                 <thead className="bg-slate-50 font-semibold text-slate-600">
                   <tr>
@@ -452,7 +452,7 @@ export default function StudentIngestionPage() {
       )}
 
       {activeTab === 'manual' && (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="glass-panel rounded-xl p-6">
           <h3 className="mb-4 text-sm font-bold text-slate-900">Manual Student Admission Entry</h3>
           <form onSubmit={handleManualSubmit} className="grid gap-3 md:grid-cols-3">
             <select
@@ -568,9 +568,9 @@ export default function StudentIngestionPage() {
       )}
 
       {activeTab === 'queue' && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="glass-table-wrap overflow-hidden rounded-xl">
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+            <table className="min-w-full divide-y divide-slate-200 bg-white/95 text-left text-xs">
               <thead className="bg-slate-50 font-semibold text-slate-600">
                 <tr>
                   <th className="px-4 py-3">Student</th>
@@ -643,7 +643,7 @@ export default function StudentIngestionPage() {
       )}
 
       {activeTab === 'erp' && (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+        <div className="glass-panel rounded-xl p-6 space-y-4">
           <h3 className="text-sm font-bold text-slate-900">
             Idempotent ERP / SIS Webhook Sync (`POST /api/v1/integrations/erp/students/batch`)
           </h3>

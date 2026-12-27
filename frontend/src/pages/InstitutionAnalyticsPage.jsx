@@ -82,7 +82,7 @@ export default function InstitutionAnalyticsPage() {
       {dashboard && (
         <>
           <div className="grid gap-4 md:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="glass-card rounded-xl p-4">
               <p className="text-xs font-medium text-slate-500">Verified / Sanctioned</p>
               <p className="mt-1 text-2xl font-bold text-slate-900">
                 {dashboard.totalVerifiedSeats} / {dashboard.totalSanctionedSeats}
@@ -91,21 +91,21 @@ export default function InstitutionAnalyticsPage() {
                 <CheckCircle2 className="h-3.5 w-3.5" /> {dashboard.seatFillRatePercent}% Filled
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="glass-card rounded-xl p-4">
               <p className="text-xs font-medium text-slate-500">Pending Approval Queue</p>
               <p className="mt-1 text-2xl font-bold text-amber-700">{dashboard.pendingApprovalCount}</p>
               <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
                 <Clock className="h-3.5 w-3.5" /> Student self-submissions
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="glass-card rounded-xl p-4">
               <p className="text-xs font-medium text-slate-500">Quarantined Records</p>
               <p className="mt-1 text-2xl font-bold text-red-600">{dashboard.quarantinedCount}</p>
               <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
                 <AlertTriangle className="h-3.5 w-3.5" /> Validation rule failures
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="glass-card rounded-xl p-4">
               <p className="text-xs font-medium text-slate-500">Institution Risk Score</p>
               <p className="mt-1 text-2xl font-bold text-slate-900">
                 {dashboard.riskScore} <span className="text-sm font-semibold">({dashboard.riskBand})</span>
@@ -117,7 +117,7 @@ export default function InstitutionAnalyticsPage() {
           </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="glass-card rounded-xl p-5">
               <h3 className="mb-4 text-sm font-bold text-slate-900">Seat Utilization by Quota Category</h3>
               <div className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
@@ -134,7 +134,7 @@ export default function InstitutionAnalyticsPage() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="glass-card rounded-xl p-5">
               <h3 className="mb-4 text-sm font-bold text-slate-900">Row-Level Validation Error Breakdown</h3>
               {errorChartData.length === 0 ? (
                 <p className="text-xs text-slate-500">No batch validation errors recorded for this institution.</p>

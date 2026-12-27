@@ -17,7 +17,7 @@ export default function SecurityProfilePage() {
       </div>
 
       <div className="grid gap-6 md:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="glass-card rounded-xl p-6">
           <div className="mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
             <Fingerprint className="h-5 w-5 text-aicte-blue" />
             <h2 className="text-base font-bold text-slate-900">Account & Tenant Metadata</h2>
@@ -60,7 +60,7 @@ export default function SecurityProfilePage() {
           </dl>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="glass-card rounded-xl p-6">
           <div className="mb-4 flex items-center gap-2 border-b border-slate-100 pb-3">
             <Shield className="h-5 w-5 text-aicte-emerald" />
             <h2 className="text-base font-bold text-slate-900">Cryptographic Controls Active</h2>

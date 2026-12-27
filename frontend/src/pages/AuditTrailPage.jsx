@@ -191,9 +191,9 @@ export default function AuditTrailPage() {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="glass-table-wrap overflow-hidden rounded-xl">
         <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+          <table className="min-w-full divide-y divide-slate-200 bg-white/95 text-left text-xs">
             <thead className="bg-slate-50 font-semibold uppercase tracking-wider text-slate-600">
               <tr>
                 <th className="px-4 py-3">Seq #</th>

@@ -97,7 +97,7 @@ export default function RoleWorkspacePage() {
       </div>
 
       <div className="grid gap-5 md:grid-cols-3">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="glass-card rounded-xl p-5">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
               <Lock className="h-5 w-5" />
@@ -112,7 +112,7 @@ export default function RoleWorkspacePage() {
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="glass-card rounded-xl p-5">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-aicte-blue">
               <Key className="h-5 w-5" />
@@ -129,7 +129,7 @@ export default function RoleWorkspacePage() {
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="glass-card rounded-xl p-5">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-50 text-aicte-saffron">
               <Building2 className="h-5 w-5" />
@@ -147,7 +147,7 @@ export default function RoleWorkspacePage() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="glass-card rounded-xl p-6">
         <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
           <Shield className="h-5 w-5 text-aicte-blue" />
           <h3 className="text-base font-bold text-slate-900">

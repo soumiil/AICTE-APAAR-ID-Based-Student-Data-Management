@@ -234,7 +234,7 @@ export default function InstitutionsPage() {
       )}
 
       {showNewInst && isSuperAdmin && (
-        <form onSubmit={handleCreateInstitution} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <form onSubmit={handleCreateInstitution} className="glass-panel rounded-xl p-5">
           <h3 className="mb-3 text-sm font-bold text-slate-900">Register New AICTE Institution</h3>
           <div className="grid gap-3 md:grid-cols-3">
             <input
@@ -296,7 +296,7 @@ export default function InstitutionsPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Institution Selector + APAAR Adapter Tester */}
         <div className="space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="glass-card rounded-xl p-4">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
                 <Building2 className="h-4 w-4 text-aicte-blue" />
@@ -332,7 +332,7 @@ export default function InstitutionsPage() {
             )}
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="glass-card rounded-xl p-4">
             <h3 className="text-sm font-bold text-slate-900">APAAR / ABC Registry Adapter Test</h3>
             <p className="mt-0.5 text-xs text-slate-500">
               12-digit Luhn checksum + synthetic registry verification (e.g. 100000000016)
@@ -371,7 +371,7 @@ export default function InstitutionsPage() {
 
         {/* Programs & Quotas */}
         <div className="lg:col-span-2 space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="glass-card rounded-xl p-5">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900">

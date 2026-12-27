@@ -89,8 +89,10 @@ export default function Layout({ children }) {
   };
 
   return (
-    <div className="flex min-h-screen bg-slate-100">
-      <aside className="flex w-64 flex-col bg-aicte-navy text-white shadow-xl">
+    <div className="app-shell-bg relative flex min-h-screen overflow-hidden">
+      <div aria-hidden="true" className="app-grid-overlay pointer-events-none fixed inset-0 z-0" />
+
+      <aside className="glass-sidebar relative z-10 flex w-64 flex-col text-white shadow-xl">
         <div className="border-b border-white/10 px-5 py-5">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-aicte-saffron font-bold text-white shadow">
@@ -150,8 +152,8 @@ export default function Layout({ children }) {
         </div>
       </aside>
 
-      <div className="flex flex-1 flex-col">
-        <header className="flex h-16 items-center justify-between border-b border-slate-200 bg-white px-6 shadow-sm">
+      <div className="relative z-10 flex flex-1 flex-col">
+        <header className="glass-nav sticky top-0 z-20 flex h-16 items-center justify-between px-6">
           <div>
             <h2 className="text-base font-semibold text-slate-800">
               APAAR ID-Based Student Data Management & Verification Platform

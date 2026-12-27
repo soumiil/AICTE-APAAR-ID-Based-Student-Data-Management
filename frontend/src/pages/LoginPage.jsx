@@ -148,7 +148,7 @@ export default function LoginPage() {
         </div>
 
         <div className="login-fade-rise-delay-1 grid grid-cols-2 gap-4">
-          <div className="rounded-xl border border-white/10 bg-white/[0.06] p-4 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/10">
+          <div className="glass-card-dark rounded-xl p-4 transition duration-200 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/10">
             <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">
               PII Protection
             </p>
@@ -156,7 +156,7 @@ export default function LoginPage() {
               AES-256-GCM + HMAC-SHA256 Blind Indexes
             </p>
           </div>
-          <div className="rounded-xl border border-white/10 bg-white/[0.06] p-4 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] backdrop-blur-md transition duration-200 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/10">
+          <div className="glass-card-dark rounded-xl p-4 transition duration-200 hover:-translate-y-0.5 hover:border-white/20 hover:bg-white/10">
             <p className="text-xs font-semibold uppercase tracking-wider text-orange-300">
               Auditability
             </p>
@@ -169,7 +169,7 @@ export default function LoginPage() {
 
       {/* Right auth card */}
       <div className="relative z-10 flex w-full items-center justify-center p-6 lg:w-1/2">
-        <div className="login-fade-rise-delay-2 w-full max-w-md rounded-2xl border border-white/40 bg-white/95 p-8 shadow-2xl backdrop-blur-xl">
+        <div className="glass-panel login-fade-rise-delay-2 w-full max-w-md rounded-2xl p-8">
           <div className="mb-6 flex items-center justify-between border-b border-slate-200 pb-4">
             <div>
               <h2 className="text-xl font-bold text-slate-900">

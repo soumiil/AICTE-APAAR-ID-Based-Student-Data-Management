@@ -95,29 +95,29 @@ export default function BureauAnalyticsPage() {
         <>
           {/* National KPIs */}
           <div className="grid gap-4 md:grid-cols-5">
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="glass-card rounded-xl p-4">
               <p className="text-xs text-slate-500">Institutions / Programs</p>
               <p className="mt-1 text-xl font-bold text-slate-900">
                 {bureau.totalInstitutions} / {bureau.totalPrograms}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="glass-card rounded-xl p-4">
               <p className="text-xs text-slate-500">Verified / Sanctioned</p>
               <p className="mt-1 text-xl font-bold text-aicte-blue">
                 {bureau.totalVerifiedAdmissions} / {bureau.totalSanctionedSeats}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="glass-card rounded-xl p-4">
               <p className="text-xs text-slate-500">National Fill Rate</p>
               <p className="mt-1 text-xl font-bold text-emerald-700">{bureau.nationalFillRatePercent}%</p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="glass-card rounded-xl p-4">
               <p className="text-xs text-slate-500">Pending / Quarantined</p>
               <p className="mt-1 text-xl font-bold text-amber-700">
                 {bureau.pendingApprovals} / {bureau.quarantinedRecords}
               </p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <div className="glass-card rounded-xl p-4">
               <p className="text-xs text-slate-500">Transferred / Dropped</p>
               <p className="mt-1 text-xl font-bold text-slate-700">
                 {bureau.transferredCount} / {bureau.droppedOutCount}
@@ -126,7 +126,7 @@ export default function BureauAnalyticsPage() {
           </div>
 
           {/* State Compliance Heatmap */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="glass-card rounded-xl p-5">
             <h2 className="mb-3 text-sm font-bold text-slate-900">
               State-Wise Intake vs. Verified Admissions Heatmap
             </h2>
@@ -154,7 +154,7 @@ export default function BureauAnalyticsPage() {
 
           {/* Charts */}
           <div className="grid gap-6 lg:grid-cols-2">
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="glass-card rounded-xl p-5">
               <h3 className="mb-4 text-sm font-bold text-slate-900">State Intake vs Verified Admissions</h3>
               <div className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
@@ -171,7 +171,7 @@ export default function BureauAnalyticsPage() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="glass-card rounded-xl p-5">
               <h3 className="mb-4 text-sm font-bold text-slate-900">National Quota Utilization</h3>
               <div className="h-72">
                 <ResponsiveContainer width="100%" height="100%">
@@ -191,7 +191,7 @@ export default function BureauAnalyticsPage() {
 
           {/* Anomaly Alerts & Risk Leaderboard */}
           <div className="grid gap-6 lg:grid-cols-2">
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="glass-card rounded-xl p-5">
               <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900">
                 <ShieldAlert className="h-4 w-4 text-red-600" />
                 Statistical Anomaly Alerts (Z-Score & Rejection Rate)
@@ -232,9 +232,9 @@ export default function BureauAnalyticsPage() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="glass-table-wrap rounded-xl p-5">
               <h3 className="mb-3 text-sm font-bold text-slate-900">Institution Risk Score Leaderboard</h3>
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
                 <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
                   <thead className="bg-slate-50 font-semibold text-slate-600">
                     <tr>
@@ -265,7 +265,7 @@ export default function BureauAnalyticsPage() {
           </div>
 
           {/* Regulatory Policy Report Export Bar */}
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="glass-card rounded-xl p-5">
             <h3 className="mb-3 text-sm font-bold text-slate-900">
               Parameterized Policy & Regulatory Reports (NBA / NAAC / MoE)
             </h3>
