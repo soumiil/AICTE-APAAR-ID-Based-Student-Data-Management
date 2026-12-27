@@ -1,7 +1,19 @@
 import { useEffect, useState } from 'react';
-import { Building2, RefreshCw, Search, Plus, CheckCircle2, AlertCircle, UploadCloud, DownloadCloud } from 'lucide-react';
+import {
+  Building2,
+  RefreshCw,
+  Search,
+  Plus,
+  CheckCircle2,
+  AlertCircle,
+  UploadCloud,
+  DownloadCloud,
+  GraduationCap,
+} from 'lucide-react';
 import { institutionApi } from '../api/institutionApi';
 import { useAuth } from '../context/AuthContext';
+import EmptyState from '../components/EmptyState';
+import LoadingSkeleton from '../components/LoadingSkeleton';
 import { DEFAULT_ACADEMIC_YEAR } from '../utils/constants';
 
 /**
@@ -20,6 +32,7 @@ export default function InstitutionsPage() {
   const [apaarResult, setApaarResult] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadingPrograms, setLoadingPrograms] = useState(false);
 
   const [showNewInst, setShowNewInst] = useState(false);
   const [instForm, setInstForm] = useState({
@@ -65,11 +78,14 @@ export default function InstitutionsPage() {
 
   const loadPrograms = async (instId) => {
     if (!instId) return;
+    setLoadingPrograms(true);
     try {
       const response = await institutionApi.listPrograms(instId);
       setPrograms(response.data || []);
     } catch (requestError) {
       setError(requestError.response?.data?.message || 'Failed to load programs');
+    } finally {
+      setLoadingPrograms(false);
     }
   };
 
@@ -307,7 +323,13 @@ export default function InstitutionsPage() {
               </button>
             </div>
             {loading ? (
-              <p className="text-xs text-slate-500">Loading...</p>
+              <LoadingSkeleton variant="cards" count={3} className="md:grid-cols-1" />
+            ) : institutions.length === 0 ? (
+              <EmptyState
+                icon={Building2}
+                title="No institutions found"
+                subtitle="Register an AICTE institution or pull the latest portal sync to get started."
+              />
             ) : (
               <div className="space-y-2">
                 {institutions.map((inst) => (
@@ -463,11 +485,17 @@ export default function InstitutionsPage() {
             )}
 
             <div className="mt-4 space-y-4">
-              {programs.length === 0 ? (
-                <p className="text-xs text-slate-500">No programs configured yet.</p>
+              {loadingPrograms ? (
+                <LoadingSkeleton variant="cards" count={2} className="md:grid-cols-1" />
+              ) : programs.length === 0 ? (
+                <EmptyState
+                  icon={GraduationCap}
+                  title="No programs configured yet"
+                  subtitle="Add an approved UG, PG, or Diploma program with seat quotas for this institution."
+                />
               ) : (
                 programs.map((prog) => (
-                  <div key={prog.id} className="rounded-xl border border-slate-200 p-4">
+                  <div key={prog.id} className="rounded-xl border border-slate-200 bg-white/95 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-xs font-bold text-aicte-blue">
@@ -480,16 +508,18 @@ export default function InstitutionsPage() {
                       </span>
                     </div>
 
-                    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-                      {(prog.quotas || []).map((q) => (
-                        <div key={q.id} className="rounded-lg bg-slate-50 p-2 text-center ring-1 ring-slate-200">
-                          <p className="text-[10px] font-bold uppercase text-slate-500">{q.quotaType}</p>
-                          <p className="mt-0.5 text-xs font-bold text-slate-900">
-                            {q.filledSeats} / {q.sanctionedSeats}
-                          </p>
-                          <p className="text-[10px] text-emerald-700">{q.remainingSeats} left</p>
-                        </div>
-                      ))}
+                    <div className="mt-3 overflow-x-auto">
+                      <div className="grid min-w-[520px] grid-cols-4 gap-2 lg:min-w-0 lg:grid-cols-7">
+                        {(prog.quotas || []).map((q) => (
+                          <div key={q.id} className="rounded-lg bg-slate-50 p-2 text-center ring-1 ring-slate-200">
+                            <p className="text-[10px] font-bold uppercase text-slate-500">{q.quotaType}</p>
+                            <p className="mt-0.5 text-xs font-bold text-slate-900">
+                              {q.filledSeats} / {q.sanctionedSeats}
+                            </p>
+                            <p className="text-[10px] text-emerald-700">{q.remainingSeats} left</p>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 ))

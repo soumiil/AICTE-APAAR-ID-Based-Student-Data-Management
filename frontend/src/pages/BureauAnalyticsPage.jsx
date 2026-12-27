@@ -9,8 +9,10 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
-import { ShieldAlert, Download, Radar, CheckCircle2 } from 'lucide-react';
+import { ShieldAlert, Download, Radar, CheckCircle2, Building2, BarChart3 } from 'lucide-react';
 import { analyticsApi } from '../api/analyticsApi';
+import EmptyState from '../components/EmptyState';
+import LoadingSkeleton from '../components/LoadingSkeleton';
 import { DEFAULT_ACADEMIC_YEAR } from '../utils/constants';
 import { downloadBlob } from '../utils/downloadBlob';
 
@@ -20,16 +22,20 @@ import { downloadBlob } from '../utils/downloadBlob';
  */
 export default function BureauAnalyticsPage() {
   const [bureau, setBureau] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [scanning, setScanning] = useState(false);
 
   const loadBureau = async () => {
     setError('');
+    setLoading(true);
     try {
       const response = await analyticsApi.getBureauDashboard(DEFAULT_ACADEMIC_YEAR);
       setBureau(response.data);
     } catch (requestError) {
       setError(requestError.response?.data?.message || 'Failed to load AICTE Bureau dashboard');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -91,6 +97,21 @@ export default function BureauAnalyticsPage() {
         <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700 ring-1 ring-red-200">{error}</div>
       )}
 
+      {loading && !bureau && (
+        <div className="space-y-6">
+          <LoadingSkeleton variant="cards" count={5} className="md:grid-cols-5" />
+          <LoadingSkeleton variant="table" rows={5} columns={4} />
+        </div>
+      )}
+
+      {!loading && !bureau && !error && (
+        <EmptyState
+          icon={BarChart3}
+          title="No bureau analytics available"
+          subtitle="National monitoring metrics will appear once AICTE institutions and admissions are synchronized."
+        />
+      )}
+
       {bureau && (
         <>
           {/* National KPIs */}
@@ -130,26 +151,34 @@ export default function BureauAnalyticsPage() {
             <h2 className="mb-3 text-sm font-bold text-slate-900">
               State-Wise Intake vs. Verified Admissions Heatmap
             </h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {bureau.stateHeatmap.map((stateMetric) => (
-                <div
-                  key={stateMetric.state}
-                  className={`rounded-xl border p-4 ${heatColor(stateMetric.fillRatePercent)}`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold">{stateMetric.state}</span>
-                    <span className="font-mono text-xs font-bold">{stateMetric.fillRatePercent}%</span>
+            {bureau.stateHeatmap.length === 0 ? (
+              <EmptyState
+                icon={Building2}
+                title="No state heatmap data"
+                subtitle="State-wise intake and verified admission metrics will appear once institutions report admissions."
+              />
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {bureau.stateHeatmap.map((stateMetric) => (
+                  <div
+                    key={stateMetric.state}
+                    className={`rounded-xl border p-4 ${heatColor(stateMetric.fillRatePercent)}`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-bold">{stateMetric.state}</span>
+                      <span className="font-mono text-xs font-bold">{stateMetric.fillRatePercent}%</span>
+                    </div>
+                    <p className="mt-1 text-xs">
+                      Verified: <strong>{stateMetric.verifiedAdmissions}</strong> / Sanctioned:{' '}
+                      <strong>{stateMetric.sanctionedSeats}</strong>
+                    </p>
+                    <p className="text-[11px] opacity-80">
+                      {stateMetric.institutionCount} AICTE Institution(s)
+                    </p>
                   </div>
-                  <p className="mt-1 text-xs">
-                    Verified: <strong>{stateMetric.verifiedAdmissions}</strong> / Sanctioned:{' '}
-                    <strong>{stateMetric.sanctionedSeats}</strong>
-                  </p>
-                  <p className="text-[11px] opacity-80">
-                    {stateMetric.institutionCount} AICTE Institution(s)
-                  </p>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Charts */}
@@ -198,7 +227,11 @@ export default function BureauAnalyticsPage() {
               </h3>
               <div className="space-y-2.5">
                 {bureau.anomalyAlerts.length === 0 ? (
-                  <p className="text-xs text-slate-500">No anomalies detected.</p>
+                  <EmptyState
+                    icon={ShieldAlert}
+                    title="No statistical anomalies detected"
+                    subtitle="All institutions are currently operating within expected Z-score and rejection-rate thresholds."
+                  />
                 ) : (
                   bureau.anomalyAlerts.map((alert) => (
                     <div key={alert.id} className="rounded-lg border border-slate-200 p-3 text-xs">
@@ -234,8 +267,15 @@ export default function BureauAnalyticsPage() {
 
             <div className="glass-table-wrap rounded-xl p-5">
               <h3 className="mb-3 text-sm font-bold text-slate-900">Institution Risk Score Leaderboard</h3>
-              <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-                <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+              {bureau.institutionRiskLeaderboard.length === 0 ? (
+                <EmptyState
+                  icon={BarChart3}
+                  title="No risk leaderboard entries"
+                  subtitle="Institution risk scores will appear once admissions data is processed."
+                />
+              ) : (
+                <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                  <table className="min-w-[540px] w-full divide-y divide-slate-200 text-left text-xs">
                   <thead className="bg-slate-50 font-semibold text-slate-600">
                     <tr>
                       <th className="px-3 py-2">Institution</th>
@@ -260,7 +300,8 @@ export default function BureauAnalyticsPage() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+                </div>
+              )}
             </div>
           </div>
 

@@ -9,10 +9,12 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
-import { Activity, AlertTriangle, CheckCircle2, Clock } from 'lucide-react';
+import { Activity, AlertTriangle, BarChart3, CheckCircle2, Clock } from 'lucide-react';
 import { analyticsApi } from '../api/analyticsApi';
 import { institutionApi } from '../api/institutionApi';
 import { useAuth } from '../context/AuthContext';
+import EmptyState from '../components/EmptyState';
+import LoadingSkeleton from '../components/LoadingSkeleton';
 import { DEFAULT_ACADEMIC_YEAR } from '../utils/constants';
 
 /**
@@ -24,6 +26,7 @@ export default function InstitutionAnalyticsPage() {
   const [institutions, setInstitutions] = useState([]);
   const [selectedInstId, setSelectedInstId] = useState(user?.institutionId || '');
   const [dashboard, setDashboard] = useState(null);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -40,12 +43,14 @@ export default function InstitutionAnalyticsPage() {
   useEffect(() => {
     if (!selectedInstId) return;
     setError('');
+    setLoading(true);
     analyticsApi
       .getInstitutionDashboard(selectedInstId, DEFAULT_ACADEMIC_YEAR)
       .then((response) => setDashboard(response.data))
       .catch((requestError) =>
         setError(requestError.response?.data?.message || 'Failed to load institution analytics')
-      );
+      )
+      .finally(() => setLoading(false));
   }, [selectedInstId]);
 
   const errorChartData = dashboard
@@ -79,7 +84,22 @@ export default function InstitutionAnalyticsPage() {
         <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700 ring-1 ring-red-200">{error}</div>
       )}
 
-      {dashboard && (
+      {loading && (
+        <div className="space-y-6">
+          <LoadingSkeleton variant="cards" count={4} className="md:grid-cols-4" />
+          <LoadingSkeleton variant="cards" count={2} className="md:grid-cols-2" />
+        </div>
+      )}
+
+      {!loading && !dashboard && !error && (
+        <EmptyState
+          icon={BarChart3}
+          title="No institution analytics available"
+          subtitle="Select an AICTE institution to inspect seat-fill rates, quota utilization, and validation rule errors."
+        />
+      )}
+
+      {!loading && dashboard && (
         <>
           <div className="grid gap-4 md:grid-cols-4">
             <div className="glass-card rounded-xl p-4">
@@ -117,38 +137,46 @@ export default function InstitutionAnalyticsPage() {
           </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
-            <div className="glass-card rounded-xl p-5">
+            <div className="glass-card min-w-0 rounded-xl p-5">
               <h3 className="mb-4 text-sm font-bold text-slate-900">Seat Utilization by Quota Category</h3>
-              <div className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={dashboard.quotaBreakdown}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="quotaType" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} />
-                    <Tooltip />
-                    <Legend />
-                    <Bar dataKey="sanctionedSeats" name="Sanctioned" fill="#94A3B8" />
-                    <Bar dataKey="filledSeats" name="Verified Filled" fill="#1D4ED8" />
-                  </BarChart>
-                </ResponsiveContainer>
+              <div className="overflow-x-auto">
+                <div className="h-72 min-w-[320px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={dashboard.quotaBreakdown}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="quotaType" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip />
+                      <Legend />
+                      <Bar dataKey="sanctionedSeats" name="Sanctioned" fill="#94A3B8" />
+                      <Bar dataKey="filledSeats" name="Verified Filled" fill="#1D4ED8" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
               </div>
             </div>
 
-            <div className="glass-card rounded-xl p-5">
+            <div className="glass-card min-w-0 rounded-xl p-5">
               <h3 className="mb-4 text-sm font-bold text-slate-900">Row-Level Validation Error Breakdown</h3>
               {errorChartData.length === 0 ? (
-                <p className="text-xs text-slate-500">No batch validation errors recorded for this institution.</p>
+                <EmptyState
+                  icon={AlertTriangle}
+                  title="No batch validation errors"
+                  subtitle="No validation rule violations have been recorded for this institution."
+                />
               ) : (
-                <div className="h-72">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={errorChartData} layout="vertical">
-                      <CartesianGrid strokeDasharray="3 3" />
-                      <XAxis type="number" tick={{ fontSize: 11 }} />
-                      <YAxis type="category" dataKey="rule" width={180} tick={{ fontSize: 10 }} />
-                      <Tooltip />
-                      <Bar dataKey="count" name="Violations" fill="#EA580C" />
-                    </BarChart>
-                  </ResponsiveContainer>
+                <div className="overflow-x-auto">
+                  <div className="h-72 min-w-[340px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={errorChartData} layout="vertical">
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis type="number" tick={{ fontSize: 11 }} />
+                        <YAxis type="category" dataKey="rule" width={180} tick={{ fontSize: 10 }} />
+                        <Tooltip />
+                        <Bar dataKey="count" name="Violations" fill="#EA580C" />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
                 </div>
               )}
             </div>
