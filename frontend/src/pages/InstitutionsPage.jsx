@@ -124,8 +124,13 @@ export default function InstitutionsPage() {
     event.preventDefault();
     setError('');
     setApaarResult(null);
+    const cleanedApaar = apaarInput.trim();
+    if (!/^\d{12}$/.test(cleanedApaar)) {
+      setError('APAAR ID must be exactly 12 digits.');
+      return;
+    }
     try {
-      const response = await institutionApi.lookupApaar(apaarInput);
+      const response = await institutionApi.lookupApaar(cleanedApaar);
       setApaarResult(response.data);
     } catch (requestError) {
       setError(requestError.response?.data?.message || 'APAAR lookup failed');
@@ -136,7 +141,14 @@ export default function InstitutionsPage() {
     event.preventDefault();
     setError('');
     try {
-      const response = await institutionApi.createInstitution(instForm);
+      const response = await institutionApi.createInstitution({
+        ...instForm,
+        aictePermanentId: instForm.aictePermanentId.trim(),
+        name: instForm.name.trim(),
+        state: instForm.state.trim(),
+        district: instForm.district.trim(),
+        universityName: instForm.universityName.trim(),
+      });
       setShowNewInst(false);
       setInstForm({
         aictePermanentId: '',
