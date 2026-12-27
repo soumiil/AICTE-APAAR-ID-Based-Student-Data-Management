@@ -44,23 +44,36 @@ export default function BureauAnalyticsPage() {
   }, []);
 
   const handleAnomalyScan = async () => {
+    setError('');
     setScanning(true);
     try {
       await analyticsApi.runAnomalyScan(DEFAULT_ACADEMIC_YEAR);
       await loadBureau();
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Failed to run anomaly scan');
     } finally {
       setScanning(false);
     }
   };
 
   const handleResolveAlert = async (alertId) => {
-    await analyticsApi.resolveAlert(alertId);
-    await loadBureau();
+    setError('');
+    try {
+      await analyticsApi.resolveAlert(alertId);
+      await loadBureau();
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Failed to resolve anomaly alert');
+    }
   };
 
   const handleExport = async (reportType, format) => {
-    const blob = await analyticsApi.exportReport(reportType, format, DEFAULT_ACADEMIC_YEAR);
-    downloadBlob(blob, `${reportType.toLowerCase()}-${DEFAULT_ACADEMIC_YEAR}.${format.toLowerCase()}`);
+    setError('');
+    try {
+      const blob = await analyticsApi.exportReport(reportType, format, DEFAULT_ACADEMIC_YEAR);
+      downloadBlob(blob, `${reportType.toLowerCase()}-${DEFAULT_ACADEMIC_YEAR}.${format.toLowerCase()}`);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Failed to export report');
+    }
   };
 
   const heatColor = (fillPercentage) => {
