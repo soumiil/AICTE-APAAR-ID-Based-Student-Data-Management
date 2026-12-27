@@ -12,6 +12,7 @@ import StudentPortalPage from './pages/StudentPortalPage';
 import InstitutionAnalyticsPage from './pages/InstitutionAnalyticsPage';
 import BureauAnalyticsPage from './pages/BureauAnalyticsPage';
 import VerificationPortalPage from './pages/VerificationPortalPage';
+import NotFoundPage from './pages/NotFoundPage';
 
 function VerifyRouteWrapper() {
   const { isAuthenticated } = useAuth();
@@ -23,8 +24,11 @@ function VerifyRouteWrapper() {
     );
   }
   return (
-    <div className="min-h-screen bg-slate-100 py-8">
-      <VerificationPortalPage />
+    <div className="app-shell-bg relative min-h-screen overflow-hidden py-8">
+      <div aria-hidden="true" className="app-grid-overlay pointer-events-none fixed inset-0 z-0" />
+      <div className="relative z-10">
+        <VerificationPortalPage />
+      </div>
     </div>
   );
 }
@@ -126,7 +130,7 @@ export default function App() {
           />
 
           <Route path="/" element={<Navigate to="/workspace" replace />} />
-          <Route path="*" element={<Navigate to="/workspace" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

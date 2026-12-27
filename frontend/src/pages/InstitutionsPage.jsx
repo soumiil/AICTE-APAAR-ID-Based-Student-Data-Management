@@ -1,8 +1,25 @@
 import { useEffect, useState } from 'react';
-import { Building2, RefreshCw, Search, Plus, CheckCircle2, AlertCircle, UploadCloud, DownloadCloud } from 'lucide-react';
+import {
+  Building2,
+  RefreshCw,
+  Search,
+  Plus,
+  CheckCircle2,
+  AlertCircle,
+  UploadCloud,
+  DownloadCloud,
+  GraduationCap,
+} from 'lucide-react';
 import { institutionApi } from '../api/institutionApi';
 import { useAuth } from '../context/AuthContext';
+import EmptyState from '../components/EmptyState';
+import LoadingSkeleton from '../components/LoadingSkeleton';
+import { DEFAULT_ACADEMIC_YEAR } from '../utils/constants';
 
+/**
+ * Manages AICTE institutions, approved programs, seat quotas,
+ * AICTE portal synchronization, and APAAR/ABC registry lookups.
+ */
 export default function InstitutionsPage() {
   const { user } = useAuth();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
@@ -15,6 +32,7 @@ export default function InstitutionsPage() {
   const [apaarResult, setApaarResult] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadingPrograms, setLoadingPrograms] = useState(false);
 
   const [showNewInst, setShowNewInst] = useState(false);
   const [instForm, setInstForm] = useState({
@@ -31,7 +49,7 @@ export default function InstitutionsPage() {
     programCode: '',
     programName: '',
     level: 'UG',
-    academicYear: '2026-27',
+    academicYear: DEFAULT_ACADEMIC_YEAR,
     approvedIntake: 60,
     generalSeats: 54,
     ewsSeats: 6,
@@ -43,16 +61,16 @@ export default function InstitutionsPage() {
   const loadInstitutions = async () => {
     setLoading(true);
     try {
-      const res = await institutionApi.listInstitutions();
-      const list = res.data || [];
+      const response = await institutionApi.listInstitutions();
+      const list = response.data || [];
       setInstitutions(list);
       const preferred =
         user?.role === 'COLLEGE_ADMINISTRATION' && user?.institutionId
           ? user.institutionId
           : list[0]?.id || '';
       setSelectedInstId(preferred);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to load institutions');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Failed to load institutions');
     } finally {
       setLoading(false);
     }
@@ -60,11 +78,14 @@ export default function InstitutionsPage() {
 
   const loadPrograms = async (instId) => {
     if (!instId) return;
+    setLoadingPrograms(true);
     try {
-      const res = await institutionApi.listPrograms(instId);
-      setPrograms(res.data || []);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to load programs');
+      const response = await institutionApi.listPrograms(instId);
+      setPrograms(response.data || []);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Failed to load programs');
+    } finally {
+      setLoadingPrograms(false);
     }
   };
 
@@ -80,11 +101,11 @@ export default function InstitutionsPage() {
   const handleAictePull = async () => {
     setError('');
     try {
-      const res = await institutionApi.pullFromAicte('2026-27');
-      setSyncResult(res.data);
+      const response = await institutionApi.pullFromAicte(DEFAULT_ACADEMIC_YEAR);
+      setSyncResult(response.data);
       await loadInstitutions();
-    } catch (err) {
-      setError(err.response?.data?.message || 'AICTE pull failed');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'AICTE pull failed');
     }
   };
 
@@ -92,30 +113,30 @@ export default function InstitutionsPage() {
     if (!selectedInstId) return;
     setError('');
     try {
-      const res = await institutionApi.pushToAicte(selectedInstId, '2026-27');
-      setSyncResult(res.data);
-    } catch (err) {
-      setError(err.response?.data?.message || 'AICTE push failed');
+      const response = await institutionApi.pushToAicte(selectedInstId, DEFAULT_ACADEMIC_YEAR);
+      setSyncResult(response.data);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'AICTE push failed');
     }
   };
 
-  const handleApaarLookup = async (e) => {
-    e.preventDefault();
+  const handleApaarLookup = async (event) => {
+    event.preventDefault();
     setError('');
     setApaarResult(null);
     try {
-      const res = await institutionApi.lookupApaar(apaarInput);
-      setApaarResult(res.data);
-    } catch (err) {
-      setError(err.response?.data?.message || 'APAAR lookup failed');
+      const response = await institutionApi.lookupApaar(apaarInput);
+      setApaarResult(response.data);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'APAAR lookup failed');
     }
   };
 
-  const handleCreateInstitution = async (e) => {
-    e.preventDefault();
+  const handleCreateInstitution = async (event) => {
+    event.preventDefault();
     setError('');
     try {
-      const res = await institutionApi.createInstitution(instForm);
+      const response = await institutionApi.createInstitution(instForm);
       setShowNewInst(false);
       setInstForm({
         aictePermanentId: '',
@@ -126,14 +147,14 @@ export default function InstitutionsPage() {
         institutionType: 'PRIVATE_UNAIDED',
       });
       await loadInstitutions();
-      setSelectedInstId(res.data.id);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to create institution');
+      setSelectedInstId(response.data.id);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Failed to create institution');
     }
   };
 
-  const handleCreateProgram = async (e) => {
-    e.preventDefault();
+  const handleCreateProgram = async (event) => {
+    event.preventDefault();
     setError('');
     try {
       const quotas = [
@@ -142,7 +163,7 @@ export default function InstitutionsPage() {
         { quotaType: 'TFW', sanctionedSeats: Number(progForm.tfwSeats) },
         { quotaType: 'PMSSS', sanctionedSeats: Number(progForm.pmsssSeats) },
         { quotaType: 'NRI', sanctionedSeats: Number(progForm.nriSeats) },
-      ].filter((q) => q.sanctionedSeats > 0);
+      ].filter((quota) => quota.sanctionedSeats > 0);
 
       await institutionApi.createProgram(selectedInstId, {
         programCode: progForm.programCode,
@@ -154,12 +175,12 @@ export default function InstitutionsPage() {
       });
       setShowNewProg(false);
       await loadPrograms(selectedInstId);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to create program');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Failed to create program');
     }
   };
 
-  const selectedInst = institutions.find((i) => i.id === selectedInstId);
+  const selectedInst = institutions.find((institution) => institution.id === selectedInstId);
 
   return (
     <div className="space-y-6">
@@ -229,7 +250,7 @@ export default function InstitutionsPage() {
       )}
 
       {showNewInst && isSuperAdmin && (
-        <form onSubmit={handleCreateInstitution} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+        <form onSubmit={handleCreateInstitution} className="glass-panel rounded-xl p-5">
           <h3 className="mb-3 text-sm font-bold text-slate-900">Register New AICTE Institution</h3>
           <div className="grid gap-3 md:grid-cols-3">
             <input
@@ -291,7 +312,7 @@ export default function InstitutionsPage() {
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Institution Selector + APAAR Adapter Tester */}
         <div className="space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="glass-card rounded-xl p-4">
             <div className="mb-3 flex items-center justify-between">
               <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
                 <Building2 className="h-4 w-4 text-aicte-blue" />
@@ -302,7 +323,13 @@ export default function InstitutionsPage() {
               </button>
             </div>
             {loading ? (
-              <p className="text-xs text-slate-500">Loading...</p>
+              <LoadingSkeleton variant="cards" count={3} className="md:grid-cols-1" />
+            ) : institutions.length === 0 ? (
+              <EmptyState
+                icon={Building2}
+                title="No institutions found"
+                subtitle="Register an AICTE institution or pull the latest portal sync to get started."
+              />
             ) : (
               <div className="space-y-2">
                 {institutions.map((inst) => (
@@ -327,7 +354,7 @@ export default function InstitutionsPage() {
             )}
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div className="glass-card rounded-xl p-4">
             <h3 className="text-sm font-bold text-slate-900">APAAR / ABC Registry Adapter Test</h3>
             <p className="mt-0.5 text-xs text-slate-500">
               12-digit Luhn checksum + synthetic registry verification (e.g. 100000000016)
@@ -366,7 +393,7 @@ export default function InstitutionsPage() {
 
         {/* Programs & Quotas */}
         <div className="lg:col-span-2 space-y-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="glass-card rounded-xl p-5">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
@@ -458,11 +485,17 @@ export default function InstitutionsPage() {
             )}
 
             <div className="mt-4 space-y-4">
-              {programs.length === 0 ? (
-                <p className="text-xs text-slate-500">No programs configured yet.</p>
+              {loadingPrograms ? (
+                <LoadingSkeleton variant="cards" count={2} className="md:grid-cols-1" />
+              ) : programs.length === 0 ? (
+                <EmptyState
+                  icon={GraduationCap}
+                  title="No programs configured yet"
+                  subtitle="Add an approved UG, PG, or Diploma program with seat quotas for this institution."
+                />
               ) : (
                 programs.map((prog) => (
-                  <div key={prog.id} className="rounded-xl border border-slate-200 p-4">
+                  <div key={prog.id} className="rounded-xl border border-slate-200 bg-white/95 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <span className="rounded bg-blue-50 px-2 py-0.5 font-mono text-xs font-bold text-aicte-blue">
@@ -475,16 +508,18 @@ export default function InstitutionsPage() {
                       </span>
                     </div>
 
-                    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-                      {(prog.quotas || []).map((q) => (
-                        <div key={q.id} className="rounded-lg bg-slate-50 p-2 text-center ring-1 ring-slate-200">
-                          <p className="text-[10px] font-bold uppercase text-slate-500">{q.quotaType}</p>
-                          <p className="mt-0.5 text-xs font-bold text-slate-900">
-                            {q.filledSeats} / {q.sanctionedSeats}
-                          </p>
-                          <p className="text-[10px] text-emerald-700">{q.remainingSeats} left</p>
-                        </div>
-                      ))}
+                    <div className="mt-3 overflow-x-auto">
+                      <div className="grid min-w-[520px] grid-cols-4 gap-2 lg:min-w-0 lg:grid-cols-7">
+                        {(prog.quotas || []).map((q) => (
+                          <div key={q.id} className="rounded-lg bg-slate-50 p-2 text-center ring-1 ring-slate-200">
+                            <p className="text-[10px] font-bold uppercase text-slate-500">{q.quotaType}</p>
+                            <p className="mt-0.5 text-xs font-bold text-slate-900">
+                              {q.filledSeats} / {q.sanctionedSeats}
+                            </p>
+                            <p className="text-[10px] text-emerald-700">{q.remainingSeats} left</p>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 ))

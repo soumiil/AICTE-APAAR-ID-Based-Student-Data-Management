@@ -6,16 +6,24 @@ import {
   CheckCircle2,
   Link2,
   Filter,
+  FileSearch,
 } from 'lucide-react';
 import { auditApi } from '../api/auditApi';
 import { useAuth } from '../context/AuthContext';
+import EmptyState from '../components/EmptyState';
+import LoadingSkeleton from '../components/LoadingSkeleton';
+import { PAGINATION } from '../utils/constants';
 
+/**
+ * Displays the immutable SHA-256 hash-chained audit ledger with filtering,
+ * pagination, and super-admin chain integrity verification.
+ */
 export default function AuditTrailPage() {
   const { user } = useAuth();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
 
   const [logs, setLogs] = useState([]);
-  const [page, setPage] = useState(0);
+  const [page, setPage] = useState(PAGINATION.DEFAULT_PAGE);
   const [totalPages, setTotalPages] = useState(0);
   const [actionFilter, setActionFilter] = useState('');
   const [loading, setLoading] = useState(true);
@@ -28,24 +36,35 @@ export default function AuditTrailPage() {
     setLoading(true);
     setError('');
     try {
-      const res = isSuperAdmin
-        ? await auditApi.getAllLogs({ actionType: targetAction, page: targetPage, size: 15 })
-        : await auditApi.getInstitutionLogs({
-            institutionId: user?.institutionId,
+      if (!isSuperAdmin && !user?.institutionId) {
+        setLogs([]);
+        setTotalPages(0);
+        setError('Institution context is missing for this account.');
+        return;
+      }
+      const response = isSuperAdmin
+        ? await auditApi.getAllLogs({
+            actionType: targetAction,
             page: targetPage,
-            size: 15,
+            size: PAGINATION.AUDIT_PAGE_SIZE,
+          })
+        : await auditApi.getInstitutionLogs({
+            institutionId: user.institutionId,
+            actionType: targetAction,
+            page: targetPage,
+            size: PAGINATION.AUDIT_PAGE_SIZE,
           });
-      setLogs(res.data?.content || []);
-      setTotalPages(res.data?.totalPages || 0);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to load audit logs');
+      setLogs(response.data?.content || []);
+      setTotalPages(response.data?.totalPages || 0);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Failed to load audit logs');
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchLogs(0, '');
+    fetchLogs(PAGINATION.DEFAULT_PAGE, '');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.role]);
 
@@ -53,20 +72,20 @@ export default function AuditTrailPage() {
     setVerifying(true);
     setError('');
     try {
-      const res = await auditApi.verifyChain();
-      setVerificationResult(res.data);
+      const response = await auditApi.verifyChain();
+      setVerificationResult(response.data);
       fetchLogs(page, actionFilter);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Chain verification failed');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Chain verification failed');
     } finally {
       setVerifying(false);
     }
   };
 
-  const handleFilterSubmit = (e) => {
-    e.preventDefault();
-    setPage(0);
-    fetchLogs(0, actionFilter);
+  const handleFilterSubmit = (event) => {
+    event.preventDefault();
+    setPage(PAGINATION.DEFAULT_PAGE);
+    fetchLogs(PAGINATION.DEFAULT_PAGE, actionFilter);
   };
 
   return (
@@ -88,6 +107,7 @@ export default function AuditTrailPage() {
           <button
             type="button"
             onClick={() => fetchLogs(page, actionFilter)}
+            aria-label="Refresh audit logs"
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
             <RefreshCw className="h-3.5 w-3.5" />
@@ -142,7 +162,7 @@ export default function AuditTrailPage() {
             <input
               type="text"
               value={actionFilter}
-              onChange={(e) => setActionFilter(e.target.value)}
+              onChange={(event) => setActionFilter(event.target.value)}
               placeholder="Filter by actionType (e.g. MFA_VERIFIED_LOGIN)"
               className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-xs focus:border-aicte-blue focus:outline-none"
             />
@@ -158,8 +178,8 @@ export default function AuditTrailPage() {
               type="button"
               onClick={() => {
                 setActionFilter('');
-                setPage(0);
-                fetchLogs(0, '');
+                setPage(PAGINATION.DEFAULT_PAGE);
+                fetchLogs(PAGINATION.DEFAULT_PAGE, '');
               }}
               className="text-xs font-semibold text-slate-600 hover:underline"
             >
@@ -175,60 +195,56 @@ export default function AuditTrailPage() {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-            <thead className="bg-slate-50 font-semibold uppercase tracking-wider text-slate-600">
-              <tr>
-                <th className="px-4 py-3">Seq #</th>
-                <th className="px-4 py-3">Timestamp</th>
-                <th className="px-4 py-3">Action</th>
-                <th className="px-4 py-3">Actor / Role</th>
-                <th className="px-4 py-3">Entity</th>
-                <th className="px-4 py-3">Summary</th>
-                <th className="px-4 py-3">Hash Chain Link</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
+      {loading ? (
+        <LoadingSkeleton variant="table" rows={6} columns={7} />
+      ) : logs.length === 0 ? (
+        <EmptyState
+          icon={FileSearch}
+          title="No audit records found"
+          subtitle="Try clearing your action filter or refreshing the immutable audit ledger."
+        />
+      ) : (
+        <div className="glass-table-wrap overflow-hidden rounded-xl">
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-200 bg-white text-left text-xs">
+              <thead className="bg-slate-100/90 font-semibold uppercase tracking-wider text-slate-700">
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
-                    Loading immutable audit ledger...
-                  </td>
+                  <th className="px-4 py-3">Seq #</th>
+                  <th className="px-4 py-3">Timestamp</th>
+                  <th className="px-4 py-3">Action</th>
+                  <th className="px-4 py-3">Actor / Role</th>
+                  <th className="px-4 py-3">Entity</th>
+                  <th className="px-4 py-3">Summary</th>
+                  <th className="px-4 py-3">Hash Chain Link</th>
                 </tr>
-              ) : logs.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
-                    No audit records found.
-                  </td>
-                </tr>
-              ) : (
-                logs.map((entry) => (
-                  <tr key={entry.id} className="hover:bg-slate-50/70">
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {logs.map((entry) => (
+                  <tr key={entry.id} className="hover:bg-slate-50/80">
                     <td className="px-4 py-3 font-mono font-bold text-slate-900">
                       #{entry.sequenceNumber}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-slate-600">
+                    <td className="whitespace-nowrap px-4 py-3 text-slate-700">
                       {new Date(entry.timestamp).toLocaleString()}
                     </td>
                     <td className="px-4 py-3">
-                      <span className="inline-flex rounded-md bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-aicte-blue">
+                      <span className="inline-flex rounded-md bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-aicte-blue ring-1 ring-blue-200">
                         {entry.actionType}
                       </span>
                     </td>
                     <td className="px-4 py-3">
-                      <p className="font-medium text-slate-800">{entry.actorEmail || 'SYSTEM'}</p>
-                      <p className="text-[11px] text-slate-500">{entry.actorRole}</p>
+                      <p className="font-medium text-slate-900">{entry.actorEmail || 'SYSTEM'}</p>
+                      <p className="text-[11px] text-slate-600">{entry.actorRole}</p>
                     </td>
                     <td className="px-4 py-3">
-                      <p className="font-semibold text-slate-700">{entry.entityType}</p>
-                      <p className="max-w-[130px] truncate font-mono text-[11px] text-slate-500">
+                      <p className="font-semibold text-slate-800">{entry.entityType}</p>
+                      <p className="max-w-[130px] truncate font-mono text-[11px] text-slate-600">
                         {entry.entityId}
                       </p>
                     </td>
                     <td className="max-w-xs px-4 py-3 text-slate-700">{entry.payloadSummary}</td>
-                    <td className="px-4 py-3 font-mono text-[10px] text-slate-500">
-                      <div className="flex items-center gap-1 text-slate-400">
+                    <td className="px-4 py-3 font-mono text-[10px] text-slate-600">
+                      <div className="flex items-center gap-1 text-slate-500">
                         <Link2 className="h-3 w-3" />
                         <span>prev: {entry.previousHash?.slice(0, 12)}…</span>
                       </div>
@@ -237,46 +253,48 @@ export default function AuditTrailPage() {
                       </div>
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs">
-            <span className="text-slate-600">
-              Page {page + 1} of {totalPages}
-            </span>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={page === 0}
-                onClick={() => {
-                  const prev = page - 1;
-                  setPage(prev);
-                  fetchLogs(prev, actionFilter);
-                }}
-                className="rounded border border-slate-300 bg-white px-3 py-1 font-semibold text-slate-700 disabled:opacity-40"
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                disabled={page + 1 >= totalPages}
-                onClick={() => {
-                  const next = page + 1;
-                  setPage(next);
-                  fetchLogs(next, actionFilter);
-                }}
-                className="rounded border border-slate-300 bg-white px-3 py-1 font-semibold text-slate-700 disabled:opacity-40"
-              >
-                Next
-              </button>
-            </div>
+                ))}
+              </tbody>
+            </table>
           </div>
-        )}
-      </div>
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-3 text-xs">
+              <span className="text-slate-700">
+                Page {page + 1} of {totalPages}
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={page === 0}
+                  aria-label="Previous audit page"
+                  onClick={() => {
+                    const previousPage = page - 1;
+                    setPage(previousPage);
+                    fetchLogs(previousPage, actionFilter);
+                  }}
+                  className="rounded border border-slate-300 bg-white px-3 py-1 font-semibold text-slate-700 disabled:opacity-40"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={page + 1 >= totalPages}
+                  aria-label="Next audit page"
+                  onClick={() => {
+                    const nextPage = page + 1;
+                    setPage(nextPage);
+                    fetchLogs(nextPage, actionFilter);
+                  }}
+                  className="rounded border border-slate-300 bg-white px-3 py-1 font-semibold text-slate-700 disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

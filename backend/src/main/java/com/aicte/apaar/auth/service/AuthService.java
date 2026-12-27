@@ -220,7 +220,11 @@ public class AuthService {
         }
 
         String submittedHash = sha256Hex(request.getOtpCode().trim());
-        if (!submittedHash.equals(challenge.getOtpCodeHash())) {
+        boolean otpMatches = MessageDigest.isEqual(
+                submittedHash.getBytes(StandardCharsets.UTF_8),
+                challenge.getOtpCodeHash().getBytes(StandardCharsets.UTF_8)
+        );
+        if (!otpMatches) {
             challenge.setAttempts(challenge.getAttempts() + 1);
             mfaChallengeRepository.save(challenge);
             throw new UnauthorizedException("Invalid OTP code");
@@ -374,10 +378,16 @@ public class AuthService {
     }
 
     private void recordFailedLoginAttempt(String normalizedEmail) {
+        Instant now = Instant.now();
+        if (failedLoginAttempts.size() > 1000) {
+            failedLoginAttempts.entrySet().removeIf(
+                    entry -> entry.getValue().lockedUntil != null && now.isAfter(entry.getValue().lockedUntil)
+            );
+        }
         failedLoginAttempts.compute(normalizedEmail, (key, existing) -> {
             int nextAttempts = (existing == null ? 0 : existing.attempts) + 1;
             Instant lockedUntil = nextAttempts >= MAX_LOGIN_ATTEMPTS
-                    ? Instant.now().plusSeconds(LOCKOUT_SECONDS)
+                    ? now.plusSeconds(LOCKOUT_SECONDS)
                     : null;
             return new FailedLoginState(nextAttempts, lockedUntil);
         });
