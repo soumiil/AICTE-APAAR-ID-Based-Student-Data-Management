@@ -104,13 +104,24 @@ public class StudentController {
 
     @PostMapping("/{studentId}/lifecycle")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'COLLEGE_ADMINISTRATION')")
-    @Operation(summary = "Mark verified student as TRANSFERRED or DROPPED_OUT (releases quota seat)")
+    @Operation(summary = "Mark verified student as TRANSFERRED or DROPPED_OUT (releases quota seat & revokes JWS credential)")
     public ApiResponse<StudentRecordResponse> updateLifecycle(
             @PathVariable UUID studentId,
             @RequestParam EnrollmentStatus targetStatus,
+            @RequestParam(required = false) String reason,
+            @RequestParam(required = false) UUID targetInstitutionId,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
-        return ApiResponse.ok(studentIngestionService.updateLifecycleStatus(studentId, targetStatus, principal));
+        if (reason != null && reason.trim().length() > 500) {
+            throw new BadRequestException("Lifecycle transition reason must not exceed 500 characters");
+        }
+        return ApiResponse.ok(studentIngestionService.updateLifecycleStatus(
+                studentId,
+                targetStatus,
+                reason != null ? reason.trim() : null,
+                targetInstitutionId,
+                principal
+        ));
     }
 
     @PostMapping(value = "/bulk-upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
