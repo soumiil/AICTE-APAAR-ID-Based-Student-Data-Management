@@ -63,7 +63,7 @@ Roles defined in `Role.java`: `SUPER_ADMIN`, `COLLEGE_ADMINISTRATION`, `STUDENT`
 | `GET` | `/` | `SUPER_ADMIN`, `COLLEGE_ADMINISTRATION` | List student records. |
 | `POST` | `/{studentId}/approve` | `SUPER_ADMIN`, `COLLEGE_ADMINISTRATION` | Approve a pending student record. |
 | `POST` | `/{studentId}/reject` | `SUPER_ADMIN`, `COLLEGE_ADMINISTRATION` | Reject a pending student record. |
-| `POST` | `/{studentId}/lifecycle` | `SUPER_ADMIN`, `COLLEGE_ADMINISTRATION` | Transition lifecycle status (`TRANSFERRED` / `DROPPED_OUT`). |
+| `POST` | `/{studentId}/lifecycle` | `SUPER_ADMIN`, `COLLEGE_ADMINISTRATION` | Transition `VERIFIED` student to `TRANSFERRED` / `DROPPED_OUT` (releases quota seat & revokes JWS credential; optional `reason`, `targetInstitutionId`). |
 | `POST` | `/bulk-upload` | `SUPER_ADMIN`, `COLLEGE_ADMINISTRATION` | Upload CSV/XLSX bulk student file (`multipart/form-data`). |
 | `GET` | `/batches` | `SUPER_ADMIN`, `COLLEGE_ADMINISTRATION` | List upload batch jobs. |
 | `GET` | `/batches/{batchId}` | `SUPER_ADMIN`, `COLLEGE_ADMINISTRATION` | Get a specific upload batch job. |

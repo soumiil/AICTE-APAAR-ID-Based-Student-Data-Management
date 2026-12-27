@@ -1,9 +1,9 @@
 # Backend Test Execution Report
 
-**Branch:** `backend-testing`  
-**Executed:** 2026-12-20 21:02:44 IST (`mvn test`)  
+**Branch:** `fix/jws-student-transfer`  
+**Executed:** 2026-12-27 23:29:53 IST (`mvn test` & `mvn package -DskipTests`)  
 **Java / Build:** Java 25.0.5.1 (targeting Java 21), Spring Boot 3.4.4, JUnit 5 + Mockito + Spring MockMvc  
-**Result:** **35 / 35 tests passed** (`0` failures, `0` errors, `0` skipped)
+**Result:** **39 / 39 tests passed** (`0` failures, `0` errors, `0` skipped)
 
 ---
 
@@ -17,11 +17,12 @@
 | `com.aicte.apaar.apaar.MockApaarVerificationServiceTest` *(new)* | 3 | PASS | 12-digit Luhn APAAR ID generation/validation, exact & Jaro-Winkler fuzzy demographic matching, inactive/unknown rejection |
 | `com.aicte.apaar.auth.AuthAndJwtTest` *(new)* | 6 | PASS | JWT access/refresh token isolation & claims, registration validation & APAAR masking, student direct login vs. admin 6-digit MFA challenge, MFA OTP expiry/attempt limits, refresh token rotation/revocation, `TenantSecurityService` isolation |
 | `com.aicte.apaar.institution.InstitutionServiceTest` *(new)* | 3 | PASS | Institution creation & duplicate AICTE Permanent ID conflict, program & quota allocation creation, cross-institution quota update guard |
-| `com.aicte.apaar.student.StudentIngestionServiceTest` *(new)* | 4 | PASS | Student self-service queueing, manual ingestion seat allocation & quarantine fallback, approval/rejection/transfer/dropout quota release, CSV & XLSX bulk upload parsing, batch error CSV/XLSX & template generation, ERP webhook `X-Idempotency-Key` deduplication |
-| `com.aicte.apaar.analytics.AnalyticsAndReportingTest` *(new)* | 2 | PASS | 3-year rolling enrollment Z-score spike detection (`HIGH`/`CRITICAL`), rejection-rate alerts, `0–100` institution risk score & bands, PDF/XLSX/CSV regulatory report generation |
-| `com.aicte.apaar.verification.ConsentAndVerificationExtrasTest` *(new)* | 4 | PASS | `LocalDateAesGcmAttributeConverter` roundtrip, DPDP consent ownership/status checks & cache invalidation on grant/revoke, ZXing QR PNG & OpenPDF certificate generation, mock AICTE portal pull/push sync |
-| `com.aicte.apaar.web.BackendControllerSecurityTest` *(new)* | 3 | PASS | `@WebMvcTest` + full `SecurityConfig` + `JwtAuthenticationFilter` + `GlobalExceptionHandler`: public `/api/v1/verify/{lookupKey}`, `/api/v1/auth/login` bean validation & auth, RBAC (`SUPER_ADMIN` vs. `COLLEGE_ADMINISTRATION`), tenant isolation across institutions, CSV regulatory export |
-| **Total** | **35** | **PASS** | |
+| `com.aicte.apaar.student.StudentIngestionServiceTest` *(updated)* | 5 | PASS | Student self-service queueing, manual ingestion seat allocation & quarantine fallback, approval/rejection/transfer/dropout quota release & JWS revocation, transfer state guards & destination re-enrollment, CSV & XLSX bulk upload parsing, batch error CSV/XLSX & template generation, ERP webhook `X-Idempotency-Key` deduplication |
+| `com.aicte.apaar.analytics.AnalyticsAndReportingTest` *(existing)* | 2 | PASS | 3-year rolling enrollment Z-score spike detection (`HIGH`/`CRITICAL`), rejection-rate alerts, `0–100` institution risk score & bands, PDF/XLSX/CSV regulatory report generation |
+| `com.aicte.apaar.verification.ConsentAndVerificationExtrasTest` *(updated)* | 6 | PASS | `LocalDateAesGcmAttributeConverter` roundtrip, DPDP consent ownership/status checks & cache invalidation on grant/revoke, cross-transfer consent merging & tenant guards, RSA-2048 JWK persistence across restarts, ZXing QR PNG & OpenPDF certificate generation, mock AICTE portal pull/push sync |
+| `com.aicte.apaar.verification.VerificationAndCryptoTest` *(updated)* | 3 | PASS | AES-256-GCM encryption/decryption, blind index normalization, RS256 JWS signing, consent-gated `< 500 ms` verification, revoked/transferred credential rejection & cache eviction |
+| `com.aicte.apaar.web.BackendControllerSecurityTest` *(existing)* | 3 | PASS | `@WebMvcTest` + full `SecurityConfig` + `JwtAuthenticationFilter` + `GlobalExceptionHandler`: public `/api/v1/verify/{lookupKey}`, `/api/v1/auth/login` bean validation & auth, RBAC (`SUPER_ADMIN` vs. `COLLEGE_ADMINISTRATION`), tenant isolation across institutions, CSV regulatory export |
+| **Total** | **39** | **PASS** | |
 
 ---
 

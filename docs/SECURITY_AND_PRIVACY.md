@@ -33,8 +33,9 @@ This document summarizes the security controls and privacy safeguards implemente
 ## 4. Verifiable Credentials & DPDP Consent
 
 - Credentials are signed as **RS256 JWS** tokens; public keys are published at `GET /api/v1/credentials/jwks.json`.
-- Students control disclosure through time-bound, field-scoped consents (`POST /api/v1/credentials/consents`).
-- Revoking a consent (`POST /api/v1/credentials/consents/{consentId}/revoke`) invalidates the in-memory `VerificationCache` so subsequent public verifications immediately respect revocation.
+- Signing keypairs persist across restarts in PostgreSQL (`platform_signing_keys`, AES-256-GCM encrypted at rest) or via the optional `JWS_RSA_JWK_JSON` environment variable (`app.security.jws.rsa-jwk-json`).
+- Students control disclosure through time-bound, field-scoped consents (`POST /api/v1/credentials/consents`), and consent queries enforce ownership and institution tenant checks.
+- Revoking a consent (`POST /api/v1/credentials/consents/{consentId}/revoke`) or transitioning an enrolled student to `TRANSFERRED`, `DROPPED_OUT`, or `REJECTED` revokes active JWS credentials and consents, clears `VerificationCache`, and causes subsequent verifications to return `CREDENTIAL_REVOKED`.
 
 ## 5. Reporting Security Issues
 
