@@ -1,11 +1,26 @@
 import { useEffect, useState } from 'react';
-import { QrCode, FileDown, ShieldCheck, ShieldOff, Send, Award } from 'lucide-react';
+import { QrCode, FileDown, ShieldCheck, ShieldOff, Send, Award, GraduationCap } from 'lucide-react';
 import { institutionApi } from '../api/institutionApi';
 import { studentApi } from '../api/studentApi';
 import { verificationApi } from '../api/verificationApi';
 import { useAuth } from '../context/AuthContext';
+import EmptyState from '../components/EmptyState';
+import LoadingSkeleton from '../components/LoadingSkeleton';
+import StatusBadge from '../components/StatusBadge';
+import {
+  CONSENT_STATUS_LABELS,
+  DEFAULT_ACADEMIC_YEAR,
+  ENROLLMENT_STATUS,
+  ENROLLMENT_STATUS_LABELS,
+  GENDER_OPTIONS,
+  QUOTA_TYPES,
+} from '../utils/constants';
 import { downloadBlob } from '../utils/downloadBlob';
 
+/**
+ * Student self-service portal for submitting APAAR-linked enrollment profiles,
+ * viewing verifiable JWS credentials and QR codes, and managing DPDP consents.
+ */
 export default function StudentPortalPage() {
   const { user } = useAuth();
   const [institutions, setInstitutions] = useState([]);
@@ -15,13 +30,14 @@ export default function StudentPortalPage() {
 
   const [credential, setCredential] = useState(null);
   const [qrUrl, setQrUrl] = useState('');
+  const [loadingData, setLoadingData] = useState(true);
   const [error, setError] = useState('');
   const [banner, setBanner] = useState('');
 
   const [form, setForm] = useState({
     institutionId: '',
     programId: '',
-    academicYear: '2026-27',
+    academicYear: DEFAULT_ACADEMIC_YEAR,
     quotaType: 'GENERAL',
     rollNumber: '',
     apaarId: '',
@@ -40,21 +56,24 @@ export default function StudentPortalPage() {
   });
 
   const loadData = async () => {
+    setLoadingData(true);
     try {
-      const [instRes, subRes, conRes] = await Promise.all([
+      const [institutionsResponse, submissionsResponse, consentsResponse] = await Promise.all([
         institutionApi.listInstitutions(),
         studentApi.mySubmissions(),
         verificationApi.listMyConsents(),
       ]);
-      const instList = instRes.data || [];
+      const instList = institutionsResponse.data || [];
       setInstitutions(instList);
       if (instList.length > 0 && !form.institutionId) {
-        setForm((p) => ({ ...p, institutionId: instList[0].id }));
+        setForm((previous) => ({ ...previous, institutionId: instList[0].id }));
       }
-      setSubmissions(subRes.data || []);
-      setConsents(conRes.data || []);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to load student portal');
+      setSubmissions(submissionsResponse.data || []);
+      setConsents(consentsResponse.data || []);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Failed to load student portal');
+    } finally {
+      setLoadingData(false);
     }
   };
 
@@ -73,21 +92,21 @@ export default function StudentPortalPage() {
     if (form.institutionId) {
       institutionApi
         .listPrograms(form.institutionId)
-        .then((res) => {
-          const list = res.data || [];
+        .then((response) => {
+          const list = response.data || [];
           setPrograms(list);
           if (list.length > 0) {
-            setForm((p) => ({ ...p, programId: list[0].id }));
+            setForm((previous) => ({ ...previous, programId: list[0].id }));
           }
         })
-        .catch((err) => {
-          setError(err.response?.data?.message || 'Failed to load programs for institution');
+        .catch((requestError) => {
+          setError(requestError.response?.data?.message || 'Failed to load programs for institution');
         });
     }
   }, [form.institutionId]);
 
-  const handleSubmitProfile = async (e) => {
-    e.preventDefault();
+  const handleSubmitProfile = async (event) => {
+    event.preventDefault();
     setError('');
     setBanner('');
     const trimmedApaar = form.apaarId.trim();
@@ -107,21 +126,21 @@ export default function StudentPortalPage() {
       await studentApi.submitSelfService(payload);
       setBanner('APAAR profile submitted and queued for Institution Nodal Officer approval.');
       await loadData();
-    } catch (err) {
-      setError(err.response?.data?.message || 'Submission failed');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Submission failed');
     }
   };
 
   const handleLoadCredential = async (studentRecordId) => {
     setError('');
     try {
-      const credRes = await verificationApi.issueCredential(studentRecordId);
-      setCredential(credRes.data);
+      const credentialResponse = await verificationApi.issueCredential(studentRecordId);
+      setCredential(credentialResponse.data);
       const qrBlob = await verificationApi.fetchQrBlob(studentRecordId);
       if (qrUrl) URL.revokeObjectURL(qrUrl);
       setQrUrl(URL.createObjectURL(qrBlob));
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to load credential');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Failed to load credential');
     }
   };
 
@@ -130,8 +149,8 @@ export default function StudentPortalPage() {
     try {
       const blob = await verificationApi.downloadCertificatePdf(studentRecordId);
       downloadBlob(blob, `aicte-apaar-certificate-${studentRecordId}.pdf`);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to download certificate PDF');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Failed to download certificate PDF');
     }
   };
 
@@ -146,8 +165,8 @@ export default function StudentPortalPage() {
       });
       setBanner('DPDP consent granted. External verifiers can now verify your JWS credential.');
       await loadData();
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to grant consent');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Failed to grant consent');
     }
   };
 
@@ -158,12 +177,14 @@ export default function StudentPortalPage() {
       await verificationApi.revokeConsent(consentId);
       setBanner('DPDP consent immediately revoked and verification cache cleared.');
       await loadData();
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to revoke consent');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Failed to revoke consent');
     }
   };
 
-  const verifiedRecord = submissions.find((s) => s.enrollmentStatus === 'VERIFIED');
+  const verifiedRecord = submissions.find(
+    (submission) => submission.enrollmentStatus === ENROLLMENT_STATUS.VERIFIED
+  );
 
   return (
     <div className="space-y-6">
@@ -187,7 +208,7 @@ export default function StudentPortalPage() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Verifiable Credential & QR Card */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <div className="glass-card rounded-xl p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-slate-100 pb-3">
             <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
               <Award className="h-4 w-4 text-aicte-saffron" />
@@ -195,40 +216,42 @@ export default function StudentPortalPage() {
             </h2>
           </div>
 
-          {submissions.length === 0 ? (
-            <p className="text-xs text-slate-500">No enrollment records linked yet. Submit your profile below.</p>
+          {loadingData ? (
+            <LoadingSkeleton variant="cards" count={2} className="md:grid-cols-1" />
+          ) : submissions.length === 0 ? (
+            <EmptyState
+              icon={GraduationCap}
+              title="No enrollment records linked yet"
+              subtitle="Submit your APAAR-linked enrollment profile below to queue it for Institution Nodal Officer approval."
+            />
           ) : (
             <div className="space-y-3">
-              {submissions.map((sub) => (
-                <div key={sub.id} className="rounded-lg border border-slate-200 p-3 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-900">{sub.institutionName}</span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                        sub.enrollmentStatus === 'VERIFIED'
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-amber-50 text-amber-800'
-                      }`}
-                    >
-                      {sub.enrollmentStatus}
-                    </span>
+              {submissions.map((submission) => (
+                <div key={submission.id} className="rounded-lg border border-slate-200 bg-white/95 p-3.5 text-xs">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                    <span className="font-bold text-slate-900">{submission.institutionName}</span>
+                    <StatusBadge
+                      status={submission.enrollmentStatus}
+                      label={ENROLLMENT_STATUS_LABELS[submission.enrollmentStatus] || submission.enrollmentStatus}
+                    />
                   </div>
-                  <p className="mt-1 text-slate-600">
-                    {sub.programCode} ({sub.academicYear}) • Quota: {sub.quotaType} • Roll: {sub.rollNumber || 'Pending'}
+                  <p className="mt-1.5 leading-relaxed text-slate-600">
+                    {submission.programCode} ({submission.academicYear}) • Quota: {submission.quotaType} • Roll:{' '}
+                    {submission.rollNumber || 'Pending'}
                   </p>
-                  {sub.enrollmentStatus === 'VERIFIED' && (
-                    <div className="mt-3 flex flex-wrap gap-2">
+                  {submission.enrollmentStatus === ENROLLMENT_STATUS.VERIFIED && (
+                    <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                       <button
                         type="button"
-                        onClick={() => handleLoadCredential(sub.id)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-aicte-navy px-3 py-1.5 font-semibold text-white"
+                        onClick={() => handleLoadCredential(submission.id)}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-aicte-navy px-3 py-2 font-semibold text-white transition hover:bg-blue-900"
                       >
                         <QrCode className="h-3.5 w-3.5" /> View JWS & QR
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleDownloadCertificate(sub.id)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-aicte-emerald px-3 py-1.5 font-semibold text-white"
+                        onClick={() => handleDownloadCertificate(submission.id)}
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-aicte-emerald px-3 py-2 font-semibold text-white transition hover:bg-emerald-700"
                       >
                         <FileDown className="h-3.5 w-3.5" /> Download PDF Certificate
                       </button>
@@ -256,7 +279,7 @@ export default function StudentPortalPage() {
         </div>
 
         {/* DPDP Consent Manager */}
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <div className="glass-card rounded-xl p-5 space-y-4">
           <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
             <ShieldCheck className="h-4 w-4 text-aicte-emerald" />
             <h2 className="text-sm font-bold text-slate-900">DPDP Consent Control Center</h2>
@@ -287,27 +310,36 @@ export default function StudentPortalPage() {
             </div>
           )}
 
-          <div className="space-y-2">
-            {consents.length === 0 ? (
-              <p className="text-xs text-slate-500">No DPDP consents configured.</p>
+          <div className="space-y-2.5">
+            {loadingData ? (
+              <LoadingSkeleton variant="cards" count={2} className="md:grid-cols-1" />
+            ) : consents.length === 0 ? (
+              <EmptyState
+                icon={ShieldCheck}
+                title="No DPDP consents configured"
+                subtitle="Grant consent for a verified enrollment record to allow external verifiers to inspect your credential."
+              />
             ) : (
-              consents.map((c) => (
-                <div key={c.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-xs">
-                  <div>
-                    <p className="font-bold text-slate-900">Scope: {c.verifierScope}</p>
-                    <p className="font-mono text-[11px] text-slate-500">Token: {c.consentToken}</p>
-                    <p className="text-[11px] text-slate-500">
-                      Status:{' '}
-                      <span className={c.active ? 'font-semibold text-emerald-700' : 'font-semibold text-red-600'}>
-                        {c.active ? 'ACTIVE' : 'REVOKED'}
-                      </span>
-                    </p>
+              consents.map((consent) => (
+                <div
+                  key={consent.id}
+                  className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white/95 p-3.5 text-xs sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-bold text-slate-900">Scope: {consent.verifierScope}</p>
+                      <StatusBadge
+                        status={consent.active ? 'active' : 'revoked'}
+                        label={consent.active ? CONSENT_STATUS_LABELS.ACTIVE : CONSENT_STATUS_LABELS.REVOKED}
+                      />
+                    </div>
+                    <p className="break-all font-mono text-[11px] text-slate-500">Token: {consent.consentToken}</p>
                   </div>
-                  {c.active && (
+                  {consent.active && (
                     <button
                       type="button"
-                      onClick={() => handleRevokeConsent(c.id)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white hover:bg-red-700"
+                      onClick={() => handleRevokeConsent(consent.id)}
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 font-semibold text-white transition hover:bg-red-700"
                     >
                       <ShieldOff className="h-3.5 w-3.5" /> Revoke Now
                     </button>
@@ -320,7 +352,7 @@ export default function StudentPortalPage() {
       </div>
 
       {/* Self-Service Submission Form */}
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+      <div className="glass-panel rounded-xl p-6">
         <h2 className="mb-4 text-sm font-bold text-slate-900">Submit / Update APAAR Self-Service Profile</h2>
         <form onSubmit={handleSubmitProfile} className="grid gap-3 md:grid-cols-3">
           <select
@@ -347,12 +379,12 @@ export default function StudentPortalPage() {
           </select>
           <select
             value={form.quotaType}
-            onChange={(e) => setForm({ ...form, quotaType: e.target.value })}
+            onChange={(event) => setForm({ ...form, quotaType: event.target.value })}
             className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
           >
-            {['GENERAL', 'TFW', 'EWS', 'PMSSS', 'NRI', 'OCI', 'FN'].map((q) => (
-              <option key={q} value={q}>
-                {q}
+            {QUOTA_TYPES.map((quota) => (
+              <option key={quota} value={quota}>
+                {quota}
               </option>
             ))}
           </select>
@@ -380,12 +412,14 @@ export default function StudentPortalPage() {
           />
           <select
             value={form.gender}
-            onChange={(e) => setForm({ ...form, gender: e.target.value })}
+            onChange={(event) => setForm({ ...form, gender: event.target.value })}
             className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
           >
-            <option value="MALE">MALE</option>
-            <option value="FEMALE">FEMALE</option>
-            <option value="OTHER">OTHER</option>
+            {GENDER_OPTIONS.map((genderOption) => (
+              <option key={genderOption} value={genderOption}>
+                {genderOption}
+              </option>
+            ))}
           </select>
           <input
             placeholder="Domicile State"

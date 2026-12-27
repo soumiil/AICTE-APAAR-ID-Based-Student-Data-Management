@@ -8,12 +8,27 @@ import {
   Download,
   AlertTriangle,
   Send,
+  Users,
+  Loader2,
 } from 'lucide-react';
 import { institutionApi } from '../api/institutionApi';
 import { studentApi } from '../api/studentApi';
 import { useAuth } from '../context/AuthContext';
+import EmptyState from '../components/EmptyState';
+import StatusBadge from '../components/StatusBadge';
+import {
+  DEFAULT_ACADEMIC_YEAR,
+  ENROLLMENT_STATUS,
+  ENROLLMENT_STATUS_LABELS,
+  GENDER_OPTIONS,
+  QUOTA_TYPES,
+} from '../utils/constants';
 import { downloadBlob } from '../utils/downloadBlob';
 
+/**
+ * Manages bulk CSV/XLSX student ingestion, manual admission entry,
+ * institution approval queues, and idempotent ERP webhook synchronization.
+ */
 export default function StudentIngestionPage() {
   const { user } = useAuth();
   const [institutions, setInstitutions] = useState([]);
@@ -25,6 +40,7 @@ export default function StudentIngestionPage() {
 
   // Bulk upload & batches
   const [file, setFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
   const [batches, setBatches] = useState([]);
   const [selectedBatchErrors, setSelectedBatchErrors] = useState([]);
   const [selectedBatchId, setSelectedBatchId] = useState(null);
@@ -35,7 +51,7 @@ export default function StudentIngestionPage() {
   // Manual form
   const [manualForm, setManualForm] = useState({
     programId: '',
-    academicYear: '2026-27',
+    academicYear: DEFAULT_ACADEMIC_YEAR,
     quotaType: 'GENERAL',
     rollNumber: '',
     apaarId: '',
@@ -54,8 +70,8 @@ export default function StudentIngestionPage() {
   const [erpResult, setErpResult] = useState(null);
 
   useEffect(() => {
-    institutionApi.listInstitutions().then((res) => {
-      const list = res.data || [];
+    institutionApi.listInstitutions().then((response) => {
+      const list = response.data || [];
       setInstitutions(list);
       if (!selectedInstId && list.length > 0) {
         setSelectedInstId(user?.institutionId || list[0].id);
@@ -67,20 +83,20 @@ export default function StudentIngestionPage() {
   const refreshInstitutionData = async (instId) => {
     if (!instId) return;
     try {
-      const [progRes, batchRes, studRes] = await Promise.all([
+      const [programsResponse, batchesResponse, studentsResponse] = await Promise.all([
         institutionApi.listPrograms(instId),
         studentApi.listBatches(instId),
         studentApi.listStudents(instId),
       ]);
-      const progList = progRes.data || [];
+      const progList = programsResponse.data || [];
       setPrograms(progList);
       if (progList.length > 0 && !manualForm.programId) {
-        setManualForm((prev) => ({ ...prev, programId: progList[0].id }));
+        setManualForm((previous) => ({ ...previous, programId: progList[0].id }));
       }
-      setBatches(batchRes.data || []);
-      setStudents(studRes.data || []);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to load student ingestion data');
+      setBatches(batchesResponse.data || []);
+      setStudents(studentsResponse.data || []);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Failed to load student ingestion data');
     }
   };
 
@@ -89,14 +105,15 @@ export default function StudentIngestionPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedInstId]);
 
-  const handleBulkSubmit = async (e) => {
-    e.preventDefault();
+  const handleBulkSubmit = async (event) => {
+    event.preventDefault();
     if (!file || !selectedInstId) return;
     setError('');
     setBanner('');
+    setUploading(true);
     try {
-      const res = await studentApi.bulkUpload(selectedInstId, file);
-      const batch = res.data;
+      const response = await studentApi.bulkUpload(selectedInstId, file);
+      const batch = response.data;
       setBanner(
         `Batch ${batch.fileName} processed: ${batch.validRows} valid, ${batch.invalidRows} invalid out of ${batch.totalRows} rows.`
       );
@@ -105,15 +122,17 @@ export default function StudentIngestionPage() {
       if (batch.invalidRows > 0) {
         handleViewBatchErrors(batch.id);
       }
-    } catch (err) {
-      setError(err.response?.data?.message || 'Bulk upload failed');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Bulk upload failed');
+    } finally {
+      setUploading(false);
     }
   };
 
   const handleViewBatchErrors = async (batchId) => {
     setSelectedBatchId(batchId);
-    const res = await studentApi.getBatchErrors(batchId);
-    setSelectedBatchErrors(res.data || []);
+    const response = await studentApi.getBatchErrors(batchId);
+    setSelectedBatchErrors(response.data || []);
   };
 
   const handleDownloadErrors = async (batchId, format) => {
@@ -126,34 +145,34 @@ export default function StudentIngestionPage() {
     downloadBlob(blob, `aicte-student-template.${format}`);
   };
 
-  const handleManualSubmit = async (e) => {
-    e.preventDefault();
+  const handleManualSubmit = async (event) => {
+    event.preventDefault();
     setError('');
     setManualResult(null);
     try {
-      const res = await studentApi.ingestManual({
+      const response = await studentApi.ingestManual({
         ...manualForm,
         institutionId: selectedInstId,
       });
-      setManualResult(res.data);
+      setManualResult(response.data);
       await refreshInstitutionData(selectedInstId);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Manual ingestion failed');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Manual ingestion failed');
     }
   };
 
   const handleApprove = async (studentId) => {
     setError('');
     try {
-      const res = await studentApi.approveStudent(studentId);
+      const response = await studentApi.approveStudent(studentId);
       setBanner(
-        res.data.enrollmentStatus === 'VERIFIED'
-          ? `Approved ${res.data.fullName} — all 6 validation rules passed.`
-          : `${res.data.fullName} quarantined: ${res.data.validationSummary}`
+        response.data.enrollmentStatus === ENROLLMENT_STATUS.VERIFIED
+          ? `Approved ${response.data.fullName} — all 6 validation rules passed.`
+          : `${response.data.fullName} quarantined: ${response.data.validationSummary}`
       );
       await refreshInstitutionData(selectedInstId);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Approval failed');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Approval failed');
     }
   };
 
@@ -162,8 +181,8 @@ export default function StudentIngestionPage() {
     try {
       await studentApi.rejectStudent(studentId, 'Rejected during institution review');
       await refreshInstitutionData(selectedInstId);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Rejection failed');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Rejection failed');
     }
   };
 
@@ -176,7 +195,7 @@ export default function StudentIngestionPage() {
       return;
     }
     try {
-      const res = await studentApi.sendErpBatch(
+      const response = await studentApi.sendErpBatch(
         {
           institutionId: selectedInstId,
           students: [
@@ -198,10 +217,10 @@ export default function StudentIngestionPage() {
         },
         erpKey
       );
-      setErpResult(res.data);
+      setErpResult(response.data);
       await refreshInstitutionData(selectedInstId);
-    } catch (err) {
-      setError(err.response?.data?.message || 'ERP webhook failed');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'ERP webhook failed');
     }
   };
 
@@ -220,12 +239,12 @@ export default function StudentIngestionPage() {
         <select
           disabled={user?.role === 'COLLEGE_ADMINISTRATION'}
           value={selectedInstId}
-          onChange={(e) => setSelectedInstId(e.target.value)}
+          onChange={(event) => setSelectedInstId(event.target.value)}
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 disabled:bg-slate-100"
         >
-          {institutions.map((i) => (
-            <option key={i.id} value={i.id}>
-              {i.name} ({i.aictePermanentId})
+          {institutions.map((institution) => (
+            <option key={institution.id} value={institution.id}>
+              {institution.name} ({institution.aictePermanentId})
             </option>
           ))}
         </select>
@@ -269,7 +288,7 @@ export default function StudentIngestionPage() {
 
       {activeTab === 'bulk' && (
         <div className="space-y-6">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="glass-card rounded-xl p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">Upload Standardized CSV or Excel (.xlsx)</h3>
@@ -299,87 +318,98 @@ export default function StudentIngestionPage() {
               <input
                 type="file"
                 accept=".csv,.xlsx,.xls"
+                aria-label="Select CSV or Excel student batch file"
                 onChange={(e) => setFile(e.target.files?.[0] || null)}
-                className="text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-aicte-blue"
+                className="text-xs text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-aicte-blue"
               />
+              {file && (
+                <span className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+                  Selected: {file.name} ({Math.max(1, Math.round(file.size / 1024))} KB)
+                </span>
+              )}
               <button
                 type="submit"
-                disabled={!file}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-aicte-blue px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                disabled={!file || uploading}
+                aria-label="Validate and ingest batch file"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-aicte-blue px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Upload className="h-4 w-4" />
-                Validate & Ingest Batch
+                {uploading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Upload className="h-4 w-4" />
+                )}
+                {uploading ? 'Validating & Ingesting...' : 'Validate & Ingest Batch'}
               </button>
             </form>
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <div className="glass-table-wrap rounded-xl p-5">
             <h3 className="mb-3 text-sm font-bold text-slate-900">Batch Job History</h3>
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                <thead className="bg-slate-50 font-semibold text-slate-600">
-                  <tr>
-                    <th className="px-3 py-2">File / Source</th>
-                    <th className="px-3 py-2">Status</th>
-                    <th className="px-3 py-2">Total</th>
-                    <th className="px-3 py-2">Valid</th>
-                    <th className="px-3 py-2">Invalid</th>
-                    <th className="px-3 py-2">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {batches.map((b) => (
-                    <tr key={b.id}>
-                      <td className="px-3 py-2.5">
-                        <p className="font-semibold text-slate-900">{b.fileName}</p>
-                        <p className="text-[11px] text-slate-500">{b.sourceType}</p>
-                      </td>
-                      <td className="px-3 py-2.5">
-                        <span
-                          className={`rounded px-2 py-0.5 text-[11px] font-semibold ${
-                            b.status === 'COMPLETED'
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : 'bg-amber-50 text-amber-800'
-                          }`}
-                        >
-                          {b.status}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2.5 font-mono">{b.totalRows}</td>
-                      <td className="px-3 py-2.5 font-mono text-emerald-700">{b.validRows}</td>
-                      <td className="px-3 py-2.5 font-mono text-red-600">{b.invalidRows}</td>
-                      <td className="px-3 py-2.5">
-                        {b.invalidRows > 0 && (
-                          <div className="flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              onClick={() => handleViewBatchErrors(b.id)}
-                              className="text-aicte-blue font-semibold hover:underline"
-                            >
-                              Inspect Errors
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDownloadErrors(b.id, 'csv')}
-                              className="text-slate-700 font-semibold hover:underline"
-                            >
-                              CSV
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDownloadErrors(b.id, 'xlsx')}
-                              className="text-slate-700 font-semibold hover:underline"
-                            >
-                              XLSX
-                            </button>
-                          </div>
-                        )}
-                      </td>
+            {batches.length === 0 ? (
+              <EmptyState
+                icon={FileSpreadsheet}
+                title="No batch jobs yet"
+                subtitle="Upload a CSV or Excel (.xlsx) file above to run 6-rule student validation."
+              />
+            ) : (
+              <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+                  <thead className="bg-slate-100/90 font-semibold text-slate-700">
+                    <tr>
+                      <th className="px-3 py-2.5">File / Source</th>
+                      <th className="px-3 py-2.5">Status</th>
+                      <th className="px-3 py-2.5">Total</th>
+                      <th className="px-3 py-2.5">Valid</th>
+                      <th className="px-3 py-2.5">Invalid</th>
+                      <th className="px-3 py-2.5">Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {batches.map((b) => (
+                      <tr key={b.id} className="hover:bg-slate-50/80">
+                        <td className="px-3 py-2.5">
+                          <p className="font-semibold text-slate-900">{b.fileName}</p>
+                          <p className="text-[11px] text-slate-600">{b.sourceType}</p>
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <StatusBadge status={b.status} />
+                        </td>
+                        <td className="px-3 py-2.5 font-mono text-slate-800">{b.totalRows}</td>
+                        <td className="px-3 py-2.5 font-mono font-semibold text-emerald-700">{b.validRows}</td>
+                        <td className="px-3 py-2.5 font-mono font-semibold text-red-700">{b.invalidRows}</td>
+                        <td className="px-3 py-2.5">
+                          {b.invalidRows > 0 && (
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                onClick={() => handleViewBatchErrors(b.id)}
+                                className="font-semibold text-aicte-blue hover:underline"
+                              >
+                                Inspect Errors
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadErrors(b.id, 'csv')}
+                                className="font-semibold text-slate-700 hover:underline"
+                              >
+                                CSV
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadErrors(b.id, 'xlsx')}
+                                className="font-semibold text-slate-700 hover:underline"
+                              >
+                                XLSX
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
 
           {selectedBatchErrors.length > 0 && (
@@ -418,18 +448,18 @@ export default function StudentIngestionPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {selectedBatchErrors.map((err) => (
-                      <tr key={err.id}>
-                        <td className="px-3 py-2 font-mono">#{err.rowNumber}</td>
+                    {selectedBatchErrors.map((batchError) => (
+                      <tr key={batchError.id}>
+                        <td className="px-3 py-2 font-mono">#{batchError.rowNumber}</td>
                         <td className="px-3 py-2">
-                          <p className="font-semibold">{err.studentName}</p>
-                          <p className="font-mono text-[11px] text-slate-500">{err.apaarIdMasked}</p>
+                          <p className="font-semibold">{batchError.studentName}</p>
+                          <p className="font-mono text-[11px] text-slate-500">{batchError.apaarIdMasked}</p>
                         </td>
                         <td className="px-3 py-2 font-mono text-[11px] font-semibold text-red-700">
-                          {err.ruleCode}
+                          {batchError.ruleCode}
                         </td>
-                        <td className="px-3 py-2 text-slate-800">{err.errorMessage}</td>
-                        <td className="px-3 py-2 text-slate-600">{err.suggestedFix}</td>
+                        <td className="px-3 py-2 text-slate-800">{batchError.errorMessage}</td>
+                        <td className="px-3 py-2 text-slate-600">{batchError.suggestedFix}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -441,7 +471,7 @@ export default function StudentIngestionPage() {
       )}
 
       {activeTab === 'manual' && (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="glass-panel rounded-xl p-6">
           <h3 className="mb-4 text-sm font-bold text-slate-900">Manual Student Admission Entry</h3>
           <form onSubmit={handleManualSubmit} className="grid gap-3 md:grid-cols-3">
             <select
@@ -458,12 +488,12 @@ export default function StudentIngestionPage() {
             </select>
             <select
               value={manualForm.quotaType}
-              onChange={(e) => setManualForm({ ...manualForm, quotaType: e.target.value })}
+              onChange={(event) => setManualForm({ ...manualForm, quotaType: event.target.value })}
               className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
             >
-              {['GENERAL', 'TFW', 'EWS', 'PMSSS', 'NRI', 'OCI', 'FN'].map((q) => (
-                <option key={q} value={q}>
-                  {q}
+              {QUOTA_TYPES.map((quota) => (
+                <option key={quota} value={quota}>
+                  {quota}
                 </option>
               ))}
             </select>
@@ -497,12 +527,14 @@ export default function StudentIngestionPage() {
             />
             <select
               value={manualForm.gender}
-              onChange={(e) => setManualForm({ ...manualForm, gender: e.target.value })}
+              onChange={(event) => setManualForm({ ...manualForm, gender: event.target.value })}
               className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
             >
-              <option value="MALE">MALE</option>
-              <option value="FEMALE">FEMALE</option>
-              <option value="OTHER">OTHER</option>
+              {GENDER_OPTIONS.map((genderOption) => (
+                <option key={genderOption} value={genderOption}>
+                  {genderOption}
+                </option>
+              ))}
             </select>
             <input
               placeholder="Domicile State (e.g. Maharashtra)"
@@ -540,13 +572,13 @@ export default function StudentIngestionPage() {
           {manualResult && (
             <div
               className={`mt-4 rounded-xl p-4 text-xs ring-1 ${
-                manualResult.enrollmentStatus === 'VERIFIED'
+                manualResult.enrollmentStatus === ENROLLMENT_STATUS.VERIFIED
                   ? 'bg-emerald-50 text-emerald-900 ring-emerald-200'
                   : 'bg-red-50 text-red-900 ring-red-200'
               }`}
             >
               <p className="font-bold">
-                Outcome: {manualResult.enrollmentStatus} ({manualResult.fullName})
+                Outcome: {ENROLLMENT_STATUS_LABELS[manualResult.enrollmentStatus] || manualResult.enrollmentStatus} ({manualResult.fullName})
               </p>
               <p className="mt-1">{manualResult.validationSummary}</p>
             </div>
@@ -555,82 +587,83 @@ export default function StudentIngestionPage() {
       )}
 
       {activeTab === 'queue' && (
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-              <thead className="bg-slate-50 font-semibold text-slate-600">
-                <tr>
-                  <th className="px-4 py-3">Student</th>
-                  <th className="px-4 py-3">Program / Quota</th>
-                  <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3">Source</th>
-                  <th className="px-4 py-3">Validation Summary</th>
-                  <th className="px-4 py-3">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {students.map((s) => (
-                  <tr key={s.id}>
-                    <td className="px-4 py-3">
-                      <p className="font-bold text-slate-900">{s.fullName}</p>
-                      <p className="font-mono text-[11px] text-slate-500">
-                        APAAR: {s.apaarIdMasked} • Roll: {s.rollNumber || 'N/A'}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="font-semibold text-slate-800">{s.programCode}</p>
-                      <p className="text-[11px] text-slate-500">
-                        {s.academicYear} • {s.quotaType}
-                      </p>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                          s.enrollmentStatus === 'VERIFIED'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : s.enrollmentStatus === 'PENDING_INSTITUTION_APPROVAL'
-                            ? 'bg-amber-50 text-amber-800'
-                            : 'bg-red-50 text-red-700'
-                        }`}
-                      >
-                        {s.enrollmentStatus}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 text-[11px] text-slate-600">{s.ingestionSource}</td>
-                    <td className="max-w-xs px-4 py-3 text-[11px] text-slate-600">{s.validationSummary}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-2">
-                        {(s.enrollmentStatus === 'PENDING_INSTITUTION_APPROVAL' ||
-                          s.enrollmentStatus === 'QUARANTINED') && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleApprove(s.id)}
-                              className="inline-flex items-center gap-1 rounded bg-aicte-emerald px-2.5 py-1 text-[11px] font-semibold text-white"
-                            >
-                              <CheckCircle className="h-3 w-3" /> Approve
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleReject(s.id)}
-                              className="inline-flex items-center gap-1 rounded bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white"
-                            >
-                              <XCircle className="h-3 w-3" /> Reject
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
+        <div className="glass-table-wrap overflow-hidden rounded-xl p-5">
+          {students.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title="No student records found"
+              subtitle="Ingest students via bulk CSV/XLSX upload, manual entry, or ERP webhook sync."
+            />
+          ) : (
+            <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+              <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+                <thead className="bg-slate-100/90 font-semibold text-slate-700">
+                  <tr>
+                    <th className="px-4 py-3">Student</th>
+                    <th className="px-4 py-3">Program / Quota</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3">Source</th>
+                    <th className="px-4 py-3">Validation Summary</th>
+                    <th className="px-4 py-3">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {students.map((student) => (
+                    <tr key={student.id} className="hover:bg-slate-50/80">
+                      <td className="px-4 py-3">
+                        <p className="font-bold text-slate-900">{student.fullName}</p>
+                        <p className="font-mono text-[11px] text-slate-600">
+                          APAAR: {student.apaarIdMasked} • Roll: {student.rollNumber || 'N/A'}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <p className="font-semibold text-slate-800">{student.programCode}</p>
+                        <p className="text-[11px] text-slate-600">
+                          {student.academicYear} • {student.quotaType}
+                        </p>
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusBadge
+                          status={student.enrollmentStatus}
+                          label={ENROLLMENT_STATUS_LABELS[student.enrollmentStatus] || student.enrollmentStatus}
+                        />
+                      </td>
+                      <td className="px-4 py-3 text-[11px] text-slate-700">{student.ingestionSource}</td>
+                      <td className="max-w-xs px-4 py-3 text-[11px] text-slate-700">{student.validationSummary}</td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap gap-2">
+                          {(student.enrollmentStatus === ENROLLMENT_STATUS.PENDING_INSTITUTION_APPROVAL ||
+                            student.enrollmentStatus === ENROLLMENT_STATUS.QUARANTINED) && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleApprove(student.id)}
+                                className="inline-flex items-center gap-1 rounded bg-aicte-emerald px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-emerald-700"
+                              >
+                                <CheckCircle className="h-3 w-3" /> Approve
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleReject(student.id)}
+                                className="inline-flex items-center gap-1 rounded bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-red-700"
+                              >
+                                <XCircle className="h-3 w-3" /> Reject
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
       {activeTab === 'erp' && (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm space-y-4">
+        <div className="glass-panel rounded-xl p-6 space-y-4">
           <h3 className="text-sm font-bold text-slate-900">
             Idempotent ERP / SIS Webhook Sync (`POST /api/v1/integrations/erp/students/batch`)
           </h3>
