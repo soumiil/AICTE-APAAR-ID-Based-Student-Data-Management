@@ -8,8 +8,8 @@ This document summarizes the security controls and privacy safeguards implemente
 - **Password Hashing:** `BCryptPasswordEncoder(12)` is used for user passwords.
 - **Public Routes:** Only auth entry points (`/api/v1/auth/login`, `/mfa/verify`, `/refresh`, `/register`), `/api/v1/verify/**`, OpenAPI/Swagger routes, and `OPTIONS` preflight requests are permitted without authentication.
 - **Role-Based Access Control (RBAC):** `@EnableMethodSecurity` enforces `@PreAuthorize` checks for `SUPER_ADMIN`, `COLLEGE_ADMINISTRATION`, `STUDENT`, and `EXTERNAL_VERIFIER`.
-- **Simulated MFA:** Enforced on `SUPER_ADMIN` and `COLLEGE_ADMINISTRATION` logins with configurable OTP TTL (`300s`) and max attempts (`5`).
-- **Tenant Isolation:** `TenantSecurityService.canAccessInstitution(...)` restricts college admins to their own `institution_id`.
+- **Simulated MFA:** Enforced on `SUPER_ADMIN` and `COLLEGE_ADMINISTRATION` logins with configurable OTP TTL (`300s`), max attempts (`5`), constant-time OTP hash comparison (`MessageDigest.isEqual`), and automatic eviction of expired brute-force lockout entries.
+- **Tenant Isolation:** `TenantSecurityService.canAccessInstitution(...)` restricts college admins to their own `institution_id`. Student batch listing, error listing, and error export endpoints also enforce tenant access checks and validate the requested export format.
 - **CORS Allowed Headers:** `Authorization`, `Content-Type`, `X-Idempotency-Key`, and `X-Requested-With`; exposes `Content-Disposition` for file downloads.
 
 ## 2. PII Encryption at Rest & Blind Indexing

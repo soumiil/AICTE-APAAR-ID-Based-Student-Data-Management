@@ -12,6 +12,7 @@ import StudentPortalPage from './pages/StudentPortalPage';
 import InstitutionAnalyticsPage from './pages/InstitutionAnalyticsPage';
 import BureauAnalyticsPage from './pages/BureauAnalyticsPage';
 import VerificationPortalPage from './pages/VerificationPortalPage';
+import NotFoundPage from './pages/NotFoundPage';
 
 function VerifyRouteWrapper() {
   const { isAuthenticated } = useAuth();
@@ -129,7 +130,7 @@ export default function App() {
           />
 
           <Route path="/" element={<Navigate to="/workspace" replace />} />
-          <Route path="*" element={<Navigate to="/workspace" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>
