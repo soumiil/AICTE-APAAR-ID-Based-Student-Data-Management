@@ -190,29 +190,29 @@ export default function Layout({ children }) {
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open navigation menu"
-              className="inline-flex shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white/80 p-2 text-slate-700 transition hover:bg-white lg:hidden"
+              className="inline-flex shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 p-2 text-slate-200 transition hover:bg-white/15 hover:text-white lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
             <div className="min-w-0">
-              <h2 className="truncate text-sm font-semibold text-slate-800 sm:text-base">
+              <h2 className="truncate text-sm font-semibold text-white sm:text-base">
                 APAAR ID-Based Student Data Management & Verification Platform
               </h2>
-              <p className="hidden truncate text-xs text-slate-500 sm:block">
+              <p className="hidden truncate text-xs text-slate-400 sm:block">
                 AES-256-GCM Encrypted PII • SHA-256 Hash-Chained Audit • DPDP Compliant
               </p>
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200 sm:px-3 sm:text-xs">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 ring-1 ring-emerald-400/30 sm:px-3 sm:text-xs">
+              <span className="h-2 w-2 rounded-full bg-emerald-400" />
               <span className="hidden sm:inline">
                 {user?.mfaEnabled ? 'MFA Enforced' : 'JWT Session Active'}
               </span>
               <span className="sm:hidden">{user?.mfaEnabled ? 'MFA' : 'JWT'}</span>
             </span>
-            <span className="hidden rounded-md bg-slate-100 px-2.5 py-1 font-mono text-xs font-semibold text-slate-700 md:inline-block">
+            <span className="hidden rounded-md bg-white/10 px-2.5 py-1 font-mono text-xs font-semibold text-slate-200 ring-1 ring-white/15 md:inline-block">
               {user?.role}
             </span>
           </div>

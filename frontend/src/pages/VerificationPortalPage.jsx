@@ -61,21 +61,21 @@ export default function VerificationPortalPage() {
     <div className="mx-auto max-w-4xl space-y-6 p-4">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-aicte-blue">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/15 px-3 py-1 text-xs font-semibold text-blue-300 ring-1 ring-blue-400/30">
             <Zap className="h-3.5 w-3.5" />
             Sub-500ms Consent-Gated Verification API
           </span>
-          <h1 className="mt-2 text-2xl font-bold text-slate-900">
+          <h1 className="mt-2 text-2xl font-bold text-white">
             AICTE External Credential Verification Portal
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-400">
             Verify student records using 12-digit APAAR ID, SHA-256 Credential Hash, or scanned QR payload.
           </p>
         </div>
         {!isAuthenticated && (
           <Link
             to={ROUTES.LOGIN}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-semibold text-slate-200 transition hover:bg-white/15 hover:text-white"
           >
             <ArrowLeft className="h-4 w-4" /> Portal Sign In
           </Link>
@@ -85,7 +85,7 @@ export default function VerificationPortalPage() {
       <form onSubmit={handleVerify} className="glass-panel rounded-2xl p-6 space-y-4">
         <div className="grid gap-3 md:grid-cols-3">
           <div className="md:col-span-2">
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label className="mb-1 block text-xs font-semibold text-slate-300">
               APAAR ID / Credential Hash / QR Payload
             </label>
             <input
@@ -93,18 +93,18 @@ export default function VerificationPortalPage() {
               value={lookupKey}
               onChange={(e) => setLookupKey(e.target.value)}
               placeholder="e.g. 100000000016 or AICTE-APAAR|HASH:..."
-              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-xs focus:border-aicte-blue focus:outline-none"
+              className="glass-input w-full rounded-lg px-3.5 py-2.5 font-mono text-xs"
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-semibold text-slate-700">
+            <label className="mb-1 block text-xs font-semibold text-slate-300">
               DPDP Consent Token (Optional)
             </label>
             <input
               value={consentToken}
               onChange={(e) => setConsentToken(e.target.value)}
               placeholder="DPDP-..."
-              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 font-mono text-xs focus:border-aicte-blue focus:outline-none"
+              className="glass-input w-full rounded-lg px-3.5 py-2.5 font-mono text-xs"
             />
           </div>
         </div>
@@ -113,7 +113,7 @@ export default function VerificationPortalPage() {
           <button
             type="submit"
             disabled={loading || !lookupKey.trim()}
-            className="inline-flex items-center gap-2 rounded-lg bg-aicte-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-900 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:opacity-60"
           >
             <Search className="h-4 w-4" />
             {loading ? 'Verifying JWS & Consent...' : 'Verify Academic Credential'}
@@ -122,7 +122,7 @@ export default function VerificationPortalPage() {
             type="button"
             onClick={handleReset}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-white/15 hover:text-white disabled:opacity-60"
           >
             <RotateCcw className="h-4 w-4" />
             Clear
@@ -131,7 +131,7 @@ export default function VerificationPortalPage() {
       </form>
 
       {error && (
-        <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700 ring-1 ring-red-200">{error}</div>
+        <div className="rounded-lg bg-red-500/15 p-3 text-xs text-red-200 ring-1 ring-red-400/30">{error}</div>
       )}
 
       {loading && <LoadingSkeleton variant="cards" count={3} />}
@@ -146,72 +146,74 @@ export default function VerificationPortalPage() {
 
       {!loading && result && (
         <div
-          className={`rounded-2xl border p-4 shadow-sm sm:p-6 ${
-            result.verified ? 'border-emerald-300 bg-emerald-50/75' : 'border-red-300 bg-red-50/75'
+          className={`rounded-2xl border p-4 backdrop-blur-md shadow-xl sm:p-6 ${
+            result.verified
+              ? 'border-emerald-400/30 bg-emerald-500/10'
+              : 'border-red-400/30 bg-red-500/10'
           }`}
         >
-          <div className="flex flex-col gap-3 border-b border-black/10 pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-3 border-b border-white/10 pb-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3 sm:items-center">
               {result.verified ? (
-                <ShieldCheck className="h-8 w-8 shrink-0 text-emerald-600" />
+                <ShieldCheck className="h-8 w-8 shrink-0 text-emerald-400" />
               ) : (
-                <ShieldX className="h-8 w-8 shrink-0 text-red-600" />
+                <ShieldX className="h-8 w-8 shrink-0 text-red-400" />
               )}
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-bold text-slate-900">{result.status}</h2>
+                  <h2 className="text-lg font-bold text-white">{result.status}</h2>
                   <StatusBadge
                     status={result.verified ? 'verified' : 'failed'}
                     label={result.verified ? 'Verified' : 'Verification Failed'}
                   />
                 </div>
-                <p className="mt-0.5 text-xs text-slate-700">{result.message}</p>
+                <p className="mt-0.5 text-xs text-slate-300">{result.message}</p>
               </div>
             </div>
             <div className="flex flex-wrap gap-2 text-xs font-mono">
-              <span className="rounded-md bg-white px-2.5 py-1 font-bold text-slate-800 ring-1 ring-slate-200">
+              <span className="rounded-md bg-white/10 px-2.5 py-1 font-bold text-white ring-1 ring-white/15">
                 Latency: {result.responseTimeMs} ms
               </span>
-              <span className="rounded-md bg-white px-2.5 py-1 font-semibold text-slate-700 ring-1 ring-slate-200">
+              <span className="rounded-md bg-white/10 px-2.5 py-1 font-semibold text-slate-200 ring-1 ring-white/15">
                 {result.cacheHit ? 'CACHE HIT' : 'DB + RS256 VERIFIED'}
               </span>
             </div>
           </div>
 
           <div className="mt-4 grid gap-3 text-xs md:grid-cols-3">
-            <div className="rounded-lg bg-white p-3.5 ring-1 ring-black/5">
-              <p className="text-slate-500">RS256 JWS Signature</p>
-              <p className={`mt-1 font-bold ${result.jwsSignatureValid ? 'text-emerald-700' : 'text-red-700'}`}>
+            <div className="rounded-lg bg-white/[0.06] p-3.5 ring-1 ring-white/10">
+              <p className="text-slate-400">RS256 JWS Signature</p>
+              <p className={`mt-1 font-bold ${result.jwsSignatureValid ? 'text-emerald-300' : 'text-red-300'}`}>
                 {result.jwsSignatureValid ? 'CRYPTOGRAPHICALLY VALID' : 'INVALID / NOT VERIFIED'}
               </p>
             </div>
-            <div className="rounded-lg bg-white p-3.5 ring-1 ring-black/5">
-              <p className="text-slate-500">DPDP Student Consent</p>
-              <p className={`mt-1 font-bold ${result.consentValid ? 'text-emerald-700' : 'text-red-700'}`}>
+            <div className="rounded-lg bg-white/[0.06] p-3.5 ring-1 ring-white/10">
+              <p className="text-slate-400">DPDP Student Consent</p>
+              <p className={`mt-1 font-bold ${result.consentValid ? 'text-emerald-300' : 'text-red-300'}`}>
                 {result.consentValid ? `ACTIVE (${result.verifierScope})` : 'REVOKED OR MISSING'}
               </p>
             </div>
-            <div className="rounded-lg bg-white p-3.5 ring-1 ring-black/5">
-              <p className="text-slate-500">Credential Hash</p>
-              <p className="mt-1 truncate font-mono text-[11px] text-slate-800">
+            <div className="rounded-lg bg-white/[0.06] p-3.5 ring-1 ring-white/10">
+              <p className="text-slate-400">Credential Hash</p>
+              <p className="mt-1 truncate font-mono text-[11px] text-slate-200">
                 {result.credentialHash || 'N/A'}
               </p>
             </div>
           </div>
 
           {result.disclosedAttributes ? (
-            <div className="mt-4 rounded-xl bg-white p-4 ring-1 ring-black/5">
-              <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-600">
+            <div className="mt-4 rounded-xl bg-white/[0.05] p-4 ring-1 ring-white/10">
+              <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-300">
                 Consented Student & Academic Attributes
               </h3>
               <dl className="grid gap-2 text-xs sm:grid-cols-2">
                 {Object.entries(result.disclosedAttributes).map(([attributeKey, attributeValue]) => (
                   <div
                     key={attributeKey}
-                    className="flex flex-col gap-0.5 rounded bg-slate-50 px-3 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-2"
+                    className="flex flex-col gap-0.5 rounded bg-white/[0.04] px-3 py-2 ring-1 ring-white/10 sm:flex-row sm:items-center sm:justify-between sm:gap-2"
                   >
-                    <dt className="font-semibold text-slate-500">{formatAttributeLabel(attributeKey)}</dt>
-                    <dd className="break-words font-bold text-slate-900">{String(attributeValue)}</dd>
+                    <dt className="font-semibold text-slate-400">{formatAttributeLabel(attributeKey)}</dt>
+                    <dd className="break-words font-bold text-white">{String(attributeValue)}</dd>
                   </div>
                 ))}
               </dl>

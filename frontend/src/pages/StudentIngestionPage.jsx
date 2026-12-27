@@ -228,10 +228,10 @@ export default function StudentIngestionPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900">
+          <h1 className="text-xl font-bold text-white">
             Student Ingestion & 6-Rule Validation Engine
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-400">
             Bulk CSV/XLSX upload, manual entry, student self-service approval queue, and idempotent ERP sync.
           </p>
         </div>
@@ -240,7 +240,7 @@ export default function StudentIngestionPage() {
           disabled={user?.role === 'COLLEGE_ADMINISTRATION'}
           value={selectedInstId}
           onChange={(event) => setSelectedInstId(event.target.value)}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 disabled:bg-slate-100"
+          className="glass-input rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-60"
         >
           {institutions.map((institution) => (
             <option key={institution.id} value={institution.id}>
@@ -251,7 +251,7 @@ export default function StudentIngestionPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <div className="flex flex-wrap gap-2 border-b border-white/10 pb-3">
         {[
           { id: 'bulk', label: 'Bulk CSV/XLSX Upload', icon: FileSpreadsheet },
           { id: 'manual', label: 'Manual Entry', icon: UserPlus },
@@ -266,8 +266,8 @@ export default function StudentIngestionPage() {
               onClick={() => setActiveTab(t.id)}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
                 activeTab === t.id
-                  ? 'bg-aicte-navy text-white shadow'
-                  : 'bg-white text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50'
+                  ? 'bg-blue-600/90 text-white shadow ring-1 ring-white/20'
+                  : 'bg-white/[0.06] text-slate-300 ring-1 ring-white/10 hover:bg-white/10 hover:text-white'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -278,10 +278,10 @@ export default function StudentIngestionPage() {
       </div>
 
       {error && (
-        <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700 ring-1 ring-red-200">{error}</div>
+        <div className="rounded-lg bg-red-500/15 p-3 text-xs text-red-200 ring-1 ring-red-400/30">{error}</div>
       )}
       {banner && (
-        <div className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-800 ring-1 ring-emerald-200">
+        <div className="rounded-lg bg-emerald-500/15 p-3 text-xs text-emerald-200 ring-1 ring-emerald-400/30">
           {banner}
         </div>
       )}
@@ -344,7 +344,7 @@ export default function StudentIngestionPage() {
           </div>
 
           <div className="glass-table-wrap rounded-xl p-5">
-            <h3 className="mb-3 text-sm font-bold text-slate-900">Batch Job History</h3>
+            <h3 className="mb-3 text-sm font-bold text-white">Batch Job History</h3>
             {batches.length === 0 ? (
               <EmptyState
                 icon={FileSpreadsheet}
@@ -352,9 +352,9 @@ export default function StudentIngestionPage() {
                 subtitle="Upload a CSV or Excel (.xlsx) file above to run 6-rule student validation."
               />
             ) : (
-              <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-                <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                  <thead className="bg-slate-100/90 font-semibold text-slate-700">
+              <div className="overflow-x-auto rounded-lg border border-white/10">
+                <table className="min-w-full divide-y divide-white/10 text-left text-xs">
+                  <thead className="bg-white/[0.05] font-semibold text-slate-300">
                     <tr>
                       <th className="px-3 py-2.5">File / Source</th>
                       <th className="px-3 py-2.5">Status</th>
@@ -364,40 +364,40 @@ export default function StudentIngestionPage() {
                       <th className="px-3 py-2.5">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-white/10">
                     {batches.map((b) => (
-                      <tr key={b.id} className="hover:bg-slate-50/80">
+                      <tr key={b.id} className="hover:bg-white/[0.04]">
                         <td className="px-3 py-2.5">
-                          <p className="font-semibold text-slate-900">{b.fileName}</p>
-                          <p className="text-[11px] text-slate-600">{b.sourceType}</p>
+                          <p className="font-semibold text-white">{b.fileName}</p>
+                          <p className="text-[11px] text-slate-400">{b.sourceType}</p>
                         </td>
                         <td className="px-3 py-2.5">
                           <StatusBadge status={b.status} />
                         </td>
-                        <td className="px-3 py-2.5 font-mono text-slate-800">{b.totalRows}</td>
-                        <td className="px-3 py-2.5 font-mono font-semibold text-emerald-700">{b.validRows}</td>
-                        <td className="px-3 py-2.5 font-mono font-semibold text-red-700">{b.invalidRows}</td>
+                        <td className="px-3 py-2.5 font-mono text-slate-200">{b.totalRows}</td>
+                        <td className="px-3 py-2.5 font-mono font-semibold text-emerald-300">{b.validRows}</td>
+                        <td className="px-3 py-2.5 font-mono font-semibold text-red-300">{b.invalidRows}</td>
                         <td className="px-3 py-2.5">
                           {b.invalidRows > 0 && (
                             <div className="flex flex-wrap gap-2">
                               <button
                                 type="button"
                                 onClick={() => handleViewBatchErrors(b.id)}
-                                className="font-semibold text-aicte-blue hover:underline"
+                                className="font-semibold text-blue-300 hover:underline"
                               >
                                 Inspect Errors
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleDownloadErrors(b.id, 'csv')}
-                                className="font-semibold text-slate-700 hover:underline"
+                                className="font-semibold text-slate-300 hover:text-white hover:underline"
                               >
                                 CSV
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleDownloadErrors(b.id, 'xlsx')}
-                                className="font-semibold text-slate-700 hover:underline"
+                                className="font-semibold text-slate-300 hover:text-white hover:underline"
                               >
                                 XLSX
                               </button>
@@ -413,9 +413,9 @@ export default function StudentIngestionPage() {
           </div>
 
           {selectedBatchErrors.length > 0 && (
-            <div className="rounded-xl border border-red-200 bg-white p-5 shadow-sm">
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="flex items-center gap-2 text-sm font-bold text-red-700">
+            <div className="rounded-xl border border-red-400/30 bg-red-500/10 p-5 backdrop-blur-md shadow-xl">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="flex items-center gap-2 text-sm font-bold text-red-300">
                   <AlertTriangle className="h-4 w-4" />
                   Row-Level Validation Errors (Batch {selectedBatchId?.slice(0, 8)}…)
                 </h3>
@@ -423,22 +423,22 @@ export default function StudentIngestionPage() {
                   <button
                     type="button"
                     onClick={() => handleDownloadErrors(selectedBatchId, 'csv')}
-                    className="rounded border border-slate-300 px-2.5 py-1 text-xs font-semibold"
+                    className="rounded border border-white/15 bg-white/10 px-2.5 py-1 text-xs font-semibold text-slate-200 hover:bg-white/20"
                   >
                     Download CSV
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDownloadErrors(selectedBatchId, 'xlsx')}
-                    className="rounded border border-slate-300 px-2.5 py-1 text-xs font-semibold"
+                    className="rounded border border-white/15 bg-white/10 px-2.5 py-1 text-xs font-semibold text-slate-200 hover:bg-white/20"
                   >
                     Download XLSX
                   </button>
                 </div>
               </div>
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                  <thead className="bg-red-50 text-red-900">
+              <div className="overflow-x-auto rounded-lg border border-white/10">
+                <table className="min-w-full divide-y divide-white/10 text-left text-xs">
+                  <thead className="bg-red-500/15 text-red-200">
                     <tr>
                       <th className="px-3 py-2">Row</th>
                       <th className="px-3 py-2">Student / APAAR</th>
@@ -447,19 +447,19 @@ export default function StudentIngestionPage() {
                       <th className="px-3 py-2">Suggested Fix</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-white/10">
                     {selectedBatchErrors.map((batchError) => (
-                      <tr key={batchError.id}>
-                        <td className="px-3 py-2 font-mono">#{batchError.rowNumber}</td>
+                      <tr key={batchError.id} className="hover:bg-white/[0.04]">
+                        <td className="px-3 py-2 font-mono text-white">#{batchError.rowNumber}</td>
                         <td className="px-3 py-2">
-                          <p className="font-semibold">{batchError.studentName}</p>
-                          <p className="font-mono text-[11px] text-slate-500">{batchError.apaarIdMasked}</p>
+                          <p className="font-semibold text-white">{batchError.studentName}</p>
+                          <p className="font-mono text-[11px] text-slate-400">{batchError.apaarIdMasked}</p>
                         </td>
-                        <td className="px-3 py-2 font-mono text-[11px] font-semibold text-red-700">
+                        <td className="px-3 py-2 font-mono text-[11px] font-semibold text-red-300">
                           {batchError.ruleCode}
                         </td>
-                        <td className="px-3 py-2 text-slate-800">{batchError.errorMessage}</td>
-                        <td className="px-3 py-2 text-slate-600">{batchError.suggestedFix}</td>
+                        <td className="px-3 py-2 text-slate-200">{batchError.errorMessage}</td>
+                        <td className="px-3 py-2 text-slate-300">{batchError.suggestedFix}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -472,13 +472,13 @@ export default function StudentIngestionPage() {
 
       {activeTab === 'manual' && (
         <div className="glass-panel rounded-xl p-6">
-          <h3 className="mb-4 text-sm font-bold text-slate-900">Manual Student Admission Entry</h3>
+          <h3 className="mb-4 text-sm font-bold text-white">Manual Student Admission Entry</h3>
           <form onSubmit={handleManualSubmit} className="grid gap-3 md:grid-cols-3">
             <select
               required
               value={manualForm.programId}
               onChange={(e) => setManualForm({ ...manualForm, programId: e.target.value })}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              className="glass-input rounded-lg px-3 py-2 text-xs"
             >
               {programs.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -489,7 +489,7 @@ export default function StudentIngestionPage() {
             <select
               value={manualForm.quotaType}
               onChange={(event) => setManualForm({ ...manualForm, quotaType: event.target.value })}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              className="glass-input rounded-lg px-3 py-2 text-xs"
             >
               {QUOTA_TYPES.map((quota) => (
                 <option key={quota} value={quota}>
@@ -501,7 +501,7 @@ export default function StudentIngestionPage() {
               placeholder="Roll Number (e.g. 26COEP045)"
               value={manualForm.rollNumber}
               onChange={(e) => setManualForm({ ...manualForm, rollNumber: e.target.value })}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              className="glass-input rounded-lg px-3 py-2 text-xs"
             />
             <input
               required
@@ -509,26 +509,26 @@ export default function StudentIngestionPage() {
               placeholder="12-Digit APAAR ID"
               value={manualForm.apaarId}
               onChange={(e) => setManualForm({ ...manualForm, apaarId: e.target.value })}
-              className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs"
+              className="glass-input rounded-lg px-3 py-2 font-mono text-xs"
             />
             <input
               required
               placeholder="Full Name"
               value={manualForm.fullName}
               onChange={(e) => setManualForm({ ...manualForm, fullName: e.target.value })}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              className="glass-input rounded-lg px-3 py-2 text-xs"
             />
             <input
               required
               type="date"
               value={manualForm.dateOfBirth}
               onChange={(e) => setManualForm({ ...manualForm, dateOfBirth: e.target.value })}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              className="glass-input rounded-lg px-3 py-2 text-xs"
             />
             <select
               value={manualForm.gender}
               onChange={(event) => setManualForm({ ...manualForm, gender: event.target.value })}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              className="glass-input rounded-lg px-3 py-2 text-xs"
             >
               {GENDER_OPTIONS.map((genderOption) => (
                 <option key={genderOption} value={genderOption}>
@@ -540,30 +540,30 @@ export default function StudentIngestionPage() {
               placeholder="Domicile State (e.g. Maharashtra)"
               value={manualForm.domicileState}
               onChange={(e) => setManualForm({ ...manualForm, domicileState: e.target.value })}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              className="glass-input rounded-lg px-3 py-2 text-xs"
             />
             <input
               placeholder="Nationality (e.g. INDIAN)"
               value={manualForm.nationality}
               onChange={(e) => setManualForm({ ...manualForm, nationality: e.target.value })}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              className="glass-input rounded-lg px-3 py-2 text-xs"
             />
             <input
               type="email"
               placeholder="Email"
               value={manualForm.email}
               onChange={(e) => setManualForm({ ...manualForm, email: e.target.value })}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              className="glass-input rounded-lg px-3 py-2 text-xs"
             />
             <input
               placeholder="Phone"
               value={manualForm.phone}
               onChange={(e) => setManualForm({ ...manualForm, phone: e.target.value })}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              className="glass-input rounded-lg px-3 py-2 text-xs"
             />
             <button
               type="submit"
-              className="rounded-lg bg-aicte-navy px-4 py-2 text-xs font-semibold text-white hover:bg-blue-900"
+              className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-500"
             >
               Run 6-Rule Validation & Save
             </button>
@@ -573,11 +573,11 @@ export default function StudentIngestionPage() {
             <div
               className={`mt-4 rounded-xl p-4 text-xs ring-1 ${
                 manualResult.enrollmentStatus === ENROLLMENT_STATUS.VERIFIED
-                  ? 'bg-emerald-50 text-emerald-900 ring-emerald-200'
-                  : 'bg-red-50 text-red-900 ring-red-200'
+                  ? 'bg-emerald-500/15 text-emerald-200 ring-emerald-400/30'
+                  : 'bg-red-500/15 text-red-200 ring-red-400/30'
               }`}
             >
-              <p className="font-bold">
+              <p className="font-bold text-white">
                 Outcome: {ENROLLMENT_STATUS_LABELS[manualResult.enrollmentStatus] || manualResult.enrollmentStatus} ({manualResult.fullName})
               </p>
               <p className="mt-1">{manualResult.validationSummary}</p>
@@ -595,9 +595,9 @@ export default function StudentIngestionPage() {
               subtitle="Ingest students via bulk CSV/XLSX upload, manual entry, or ERP webhook sync."
             />
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-              <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                <thead className="bg-slate-100/90 font-semibold text-slate-700">
+            <div className="overflow-x-auto rounded-lg border border-white/10">
+              <table className="min-w-full divide-y divide-white/10 text-left text-xs">
+                <thead className="bg-white/[0.05] font-semibold text-slate-300">
                   <tr>
                     <th className="px-4 py-3">Student</th>
                     <th className="px-4 py-3">Program / Quota</th>
@@ -607,18 +607,18 @@ export default function StudentIngestionPage() {
                     <th className="px-4 py-3">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-white/10">
                   {students.map((student) => (
-                    <tr key={student.id} className="hover:bg-slate-50/80">
+                    <tr key={student.id} className="hover:bg-white/[0.04]">
                       <td className="px-4 py-3">
-                        <p className="font-bold text-slate-900">{student.fullName}</p>
-                        <p className="font-mono text-[11px] text-slate-600">
+                        <p className="font-bold text-white">{student.fullName}</p>
+                        <p className="font-mono text-[11px] text-slate-400">
                           APAAR: {student.apaarIdMasked} • Roll: {student.rollNumber || 'N/A'}
                         </p>
                       </td>
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-slate-800">{student.programCode}</p>
-                        <p className="text-[11px] text-slate-600">
+                        <p className="font-semibold text-slate-200">{student.programCode}</p>
+                        <p className="text-[11px] text-slate-400">
                           {student.academicYear} • {student.quotaType}
                         </p>
                       </td>
@@ -628,8 +628,8 @@ export default function StudentIngestionPage() {
                           label={ENROLLMENT_STATUS_LABELS[student.enrollmentStatus] || student.enrollmentStatus}
                         />
                       </td>
-                      <td className="px-4 py-3 text-[11px] text-slate-700">{student.ingestionSource}</td>
-                      <td className="max-w-xs px-4 py-3 text-[11px] text-slate-700">{student.validationSummary}</td>
+                      <td className="px-4 py-3 text-[11px] text-slate-300">{student.ingestionSource}</td>
+                      <td className="max-w-xs px-4 py-3 text-[11px] text-slate-300">{student.validationSummary}</td>
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-2">
                           {(student.enrollmentStatus === ENROLLMENT_STATUS.PENDING_INSTITUTION_APPROVAL ||
@@ -638,14 +638,14 @@ export default function StudentIngestionPage() {
                               <button
                                 type="button"
                                 onClick={() => handleApprove(student.id)}
-                                className="inline-flex items-center gap-1 rounded bg-aicte-emerald px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-emerald-700"
+                                className="inline-flex items-center gap-1 rounded bg-aicte-emerald px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-emerald-600"
                               >
                                 <CheckCircle className="h-3 w-3" /> Approve
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleReject(student.id)}
-                                className="inline-flex items-center gap-1 rounded bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-red-700"
+                                className="inline-flex items-center gap-1 rounded bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-red-500"
                               >
                                 <XCircle className="h-3 w-3" /> Reject
                               </button>
@@ -664,30 +664,30 @@ export default function StudentIngestionPage() {
 
       {activeTab === 'erp' && (
         <div className="glass-panel rounded-xl p-6 space-y-4">
-          <h3 className="text-sm font-bold text-slate-900">
+          <h3 className="text-sm font-bold text-white">
             Idempotent ERP / SIS Webhook Sync (`POST /api/v1/integrations/erp/students/batch`)
           </h3>
-          <p className="text-xs text-slate-600">
-            Send a sample ERP batch payload with an <code className="rounded bg-slate-100 px-1">X-Idempotency-Key</code> header. Re-sending the same key safely returns the original batch job without duplicate ingestion.
+          <p className="text-xs text-slate-300">
+            Send a sample ERP batch payload with an <code className="rounded bg-white/10 px-1 text-blue-200">X-Idempotency-Key</code> header. Re-sending the same key safely returns the original batch job without duplicate ingestion.
           </p>
           <div className="flex flex-wrap items-center gap-3">
             <input
               value={erpKey}
               onChange={(e) => setErpKey(e.target.value)}
               placeholder="X-Idempotency-Key"
-              className="rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs"
+              className="glass-input rounded-lg px-3 py-2 font-mono text-xs"
             />
             <button
               type="button"
               onClick={handleErpSyncTest}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-aicte-navy px-4 py-2 text-xs font-semibold text-white"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-blue-500"
             >
               <Send className="h-4 w-4" /> Trigger ERP Batch Webhook
             </button>
           </div>
           {erpResult && (
-            <div className="rounded-lg bg-slate-50 p-3 text-xs ring-1 ring-slate-200">
-              <p className="font-bold">Batch ID: {erpResult.id}</p>
+            <div className="rounded-lg bg-white/[0.05] p-3 text-xs text-slate-200 ring-1 ring-white/10">
+              <p className="font-bold text-white">Batch ID: {erpResult.id}</p>
               <p>
                 Status: {erpResult.status} | Total: {erpResult.totalRows} | Valid: {erpResult.validRows} | Invalid:{' '}
                 {erpResult.invalidRows}
