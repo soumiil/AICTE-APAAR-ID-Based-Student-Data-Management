@@ -1,7 +1,10 @@
 import axios from 'axios';
 
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+const API_BASE_URL = apiBaseUrl ? `${apiBaseUrl}/api/v1` : '/api/v1';
+
 const axiosClient = axios.create({
-  baseURL: '/api/v1',
+  baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -63,7 +66,7 @@ axiosClient.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        const res = await axios.post('/api/v1/auth/refresh', { refreshToken });
+        const res = await axios.post(`${API_BASE_URL}/auth/refresh`, { refreshToken });
         const payload = res.data?.data;
         if (payload?.accessToken) {
           localStorage.setItem('apaar_access_token', payload.accessToken);
