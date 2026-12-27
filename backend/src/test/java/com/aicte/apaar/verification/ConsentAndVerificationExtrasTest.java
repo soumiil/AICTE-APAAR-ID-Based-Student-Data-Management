@@ -77,8 +77,8 @@ class ConsentAndVerificationExtrasTest {
         RsaKeyProvider rsaKeyProvider = new RsaKeyProvider();
         rsaKeyProvider.init();
         credentialService = new CredentialService(
-                credentialRepository, studentRecordRepository, institutionRepository,
-                programRepository, rsaKeyProvider, auditLogService);
+                credentialRepository, consentRepository, studentRecordRepository, institutionRepository,
+                programRepository, rsaKeyProvider, verificationCache, auditLogService);
     }
 
     @Test
