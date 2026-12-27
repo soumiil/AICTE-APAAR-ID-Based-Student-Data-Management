@@ -245,7 +245,7 @@ export default function LoginPage() {
 
       {/* Right auth card */}
       <div className="relative z-10 flex w-full items-center justify-center p-6 lg:w-1/2">
-        <div className="glass-panel login-fade-rise-delay-2 w-full max-w-md rounded-2xl p-8">
+        <div className="login-fade-rise-delay-2 w-full max-w-md rounded-2xl border border-white/40 bg-white/95 p-8 shadow-2xl backdrop-blur-xl">
           <div className="mb-6 flex items-center justify-between border-b border-slate-200 pb-4">
             <div>
               <h2 className="text-xl font-bold text-slate-900">

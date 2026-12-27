@@ -99,65 +99,65 @@ export default function RoleWorkspacePage() {
       <div className="grid gap-5 md:grid-cols-3">
         <div className="glass-card rounded-xl p-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/30">
               <Lock className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-xs font-medium text-slate-500">PII Encryption at Rest</p>
-              <p className="text-base font-bold text-slate-900">AES-256-GCM</p>
+              <p className="text-xs font-medium text-slate-400">PII Encryption at Rest</p>
+              <p className="text-base font-bold text-white">AES-256-GCM</p>
             </div>
           </div>
-          <p className="mt-3 text-xs text-slate-600">
+          <p className="mt-3 text-xs text-slate-300">
             Email, phone, and APAAR ID are encrypted with unique 96-bit IVs and indexed via deterministic HMAC-SHA256 blind hashes.
           </p>
         </div>
 
         <div className="glass-card rounded-xl p-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-aicte-blue">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-500/15 text-blue-300 ring-1 ring-blue-400/30">
               <Key className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-xs font-medium text-slate-500">Authentication Posture</p>
-              <p className="text-base font-bold text-slate-900">
+              <p className="text-xs font-medium text-slate-400">Authentication Posture</p>
+              <p className="text-base font-bold text-white">
                 {user?.mfaEnabled ? 'JWT + 6-Digit MFA' : 'Stateless JWT'}
               </p>
             </div>
           </div>
-          <p className="mt-3 text-xs text-slate-600">
+          <p className="mt-3 text-xs text-slate-300">
             Stateless Bearer access tokens paired with DB-backed revocable refresh tokens.
           </p>
         </div>
 
         <div className="glass-card rounded-xl p-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-50 text-aicte-saffron">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-500/15 text-orange-300 ring-1 ring-orange-400/30">
               <Building2 className="h-5 w-5" />
             </div>
             <div>
-              <p className="text-xs font-medium text-slate-500">Tenant Scope</p>
-              <p className="truncate font-mono text-xs font-bold text-slate-900">
+              <p className="text-xs font-medium text-slate-400">Tenant Scope</p>
+              <p className="truncate font-mono text-xs font-bold text-white">
                 {user?.institutionId || (user?.role === 'SUPER_ADMIN' ? 'GLOBAL_AICTE_SCOPE' : 'USER_OWNED_SCOPE')}
               </p>
             </div>
           </div>
-          <p className="mt-3 text-xs text-slate-600">
+          <p className="mt-3 text-xs text-slate-300">
             Enforced via Spring Security @PreAuthorize guards and TenantSecurityService.
           </p>
         </div>
       </div>
 
       <div className="glass-card rounded-xl p-6">
-        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-          <Shield className="h-5 w-5 text-aicte-blue" />
-          <h3 className="text-base font-bold text-slate-900">
+        <div className="flex items-center gap-2 border-b border-white/10 pb-3">
+          <Shield className="h-5 w-5 text-blue-400" />
+          <h3 className="text-base font-bold text-white">
             Authorized Capabilities for {user?.role}
           </h3>
         </div>
         <ul className="mt-4 space-y-2.5">
           {capabilities.map((capability, index) => (
-            <li key={index} className="flex items-start gap-2.5 text-sm text-slate-700">
-              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-aicte-emerald" />
+            <li key={index} className="flex items-start gap-2.5 text-sm text-slate-300">
+              <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-emerald-400" />
               <span>{capability}</span>
             </li>
           ))}
