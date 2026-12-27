@@ -2,6 +2,7 @@ package com.aicte.apaar.analytics.controller;
 
 import com.aicte.apaar.analytics.service.ReportExportService;
 import com.aicte.apaar.auth.security.UserPrincipal;
+import com.aicte.apaar.common.exception.BadRequestException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -32,9 +33,13 @@ public class ReportController {
             @RequestParam(defaultValue = "2026-27") String academicYear,
             @AuthenticationPrincipal UserPrincipal principal
     ) {
-        byte[] bytes = reportExportService.exportReport(reportType, format, academicYear, principal);
+        String normalizedYear = academicYear != null ? academicYear.trim() : "";
+        if (!normalizedYear.matches("^\\d{4}-\\d{2}$")) {
+            throw new BadRequestException("Invalid academicYear format. Expected YYYY-YY (e.g. 2026-27).");
+        }
+        byte[] bytes = reportExportService.exportReport(reportType, format, normalizedYear, principal);
         String ext = format.trim().toLowerCase();
-        String filename = reportType.name().toLowerCase() + "-" + academicYear + "." + ext;
+        String filename = reportType.name().toLowerCase() + "-" + normalizedYear + "." + ext;
 
         MediaType mediaType = switch (ext) {
             case "pdf" -> MediaType.APPLICATION_PDF;
