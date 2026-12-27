@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
-import { QrCode, FileDown, ShieldCheck, ShieldOff, Send, Award } from 'lucide-react';
+import { QrCode, FileDown, ShieldCheck, ShieldOff, Send, Award, GraduationCap } from 'lucide-react';
 import { institutionApi } from '../api/institutionApi';
 import { studentApi } from '../api/studentApi';
 import { verificationApi } from '../api/verificationApi';
 import { useAuth } from '../context/AuthContext';
+import EmptyState from '../components/EmptyState';
+import LoadingSkeleton from '../components/LoadingSkeleton';
+import StatusBadge from '../components/StatusBadge';
 import {
   CONSENT_STATUS_LABELS,
   DEFAULT_ACADEMIC_YEAR,
@@ -27,6 +30,7 @@ export default function StudentPortalPage() {
 
   const [credential, setCredential] = useState(null);
   const [qrUrl, setQrUrl] = useState('');
+  const [loadingData, setLoadingData] = useState(true);
   const [error, setError] = useState('');
   const [banner, setBanner] = useState('');
 
@@ -52,6 +56,7 @@ export default function StudentPortalPage() {
   });
 
   const loadData = async () => {
+    setLoadingData(true);
     try {
       const [institutionsResponse, submissionsResponse, consentsResponse] = await Promise.all([
         institutionApi.listInstitutions(),
@@ -67,6 +72,8 @@ export default function StudentPortalPage() {
       setConsents(consentsResponse.data || []);
     } catch (requestError) {
       setError(requestError.response?.data?.message || 'Failed to load student portal');
+    } finally {
+      setLoadingData(false);
     }
   };
 
@@ -209,41 +216,42 @@ export default function StudentPortalPage() {
             </h2>
           </div>
 
-          {submissions.length === 0 ? (
-            <p className="text-xs text-slate-500">No enrollment records linked yet. Submit your profile below.</p>
+          {loadingData ? (
+            <LoadingSkeleton variant="cards" count={2} className="md:grid-cols-1" />
+          ) : submissions.length === 0 ? (
+            <EmptyState
+              icon={GraduationCap}
+              title="No enrollment records linked yet"
+              subtitle="Submit your APAAR-linked enrollment profile below to queue it for Institution Nodal Officer approval."
+            />
           ) : (
             <div className="space-y-3">
               {submissions.map((submission) => (
-                <div key={submission.id} className="rounded-lg border border-slate-200 p-3 text-xs">
-                  <div className="flex items-center justify-between">
+                <div key={submission.id} className="rounded-lg border border-slate-200 bg-white/95 p-3.5 text-xs">
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <span className="font-bold text-slate-900">{submission.institutionName}</span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                        submission.enrollmentStatus === ENROLLMENT_STATUS.VERIFIED
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-amber-50 text-amber-800'
-                      }`}
-                    >
-                      {ENROLLMENT_STATUS_LABELS[submission.enrollmentStatus] || submission.enrollmentStatus}
-                    </span>
+                    <StatusBadge
+                      status={submission.enrollmentStatus}
+                      label={ENROLLMENT_STATUS_LABELS[submission.enrollmentStatus] || submission.enrollmentStatus}
+                    />
                   </div>
-                  <p className="mt-1 text-slate-600">
+                  <p className="mt-1.5 leading-relaxed text-slate-600">
                     {submission.programCode} ({submission.academicYear}) • Quota: {submission.quotaType} • Roll:{' '}
                     {submission.rollNumber || 'Pending'}
                   </p>
                   {submission.enrollmentStatus === ENROLLMENT_STATUS.VERIFIED && (
-                    <div className="mt-3 flex flex-wrap gap-2">
+                    <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                       <button
                         type="button"
                         onClick={() => handleLoadCredential(submission.id)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-aicte-navy px-3 py-1.5 font-semibold text-white"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-aicte-navy px-3 py-2 font-semibold text-white transition hover:bg-blue-900"
                       >
                         <QrCode className="h-3.5 w-3.5" /> View JWS & QR
                       </button>
                       <button
                         type="button"
                         onClick={() => handleDownloadCertificate(submission.id)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-aicte-emerald px-3 py-1.5 font-semibold text-white"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-aicte-emerald px-3 py-2 font-semibold text-white transition hover:bg-emerald-700"
                       >
                         <FileDown className="h-3.5 w-3.5" /> Download PDF Certificate
                       </button>
@@ -302,27 +310,36 @@ export default function StudentPortalPage() {
             </div>
           )}
 
-          <div className="space-y-2">
-            {consents.length === 0 ? (
-              <p className="text-xs text-slate-500">No DPDP consents configured.</p>
+          <div className="space-y-2.5">
+            {loadingData ? (
+              <LoadingSkeleton variant="cards" count={2} className="md:grid-cols-1" />
+            ) : consents.length === 0 ? (
+              <EmptyState
+                icon={ShieldCheck}
+                title="No DPDP consents configured"
+                subtitle="Grant consent for a verified enrollment record to allow external verifiers to inspect your credential."
+              />
             ) : (
               consents.map((consent) => (
-                <div key={consent.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-xs">
-                  <div>
-                    <p className="font-bold text-slate-900">Scope: {consent.verifierScope}</p>
-                    <p className="font-mono text-[11px] text-slate-500">Token: {consent.consentToken}</p>
-                    <p className="text-[11px] text-slate-500">
-                      Status:{' '}
-                      <span className={consent.active ? 'font-semibold text-emerald-700' : 'font-semibold text-red-600'}>
-                        {consent.active ? CONSENT_STATUS_LABELS.ACTIVE : CONSENT_STATUS_LABELS.REVOKED}
-                      </span>
-                    </p>
+                <div
+                  key={consent.id}
+                  className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white/95 p-3.5 text-xs sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-bold text-slate-900">Scope: {consent.verifierScope}</p>
+                      <StatusBadge
+                        status={consent.active ? 'active' : 'revoked'}
+                        label={consent.active ? CONSENT_STATUS_LABELS.ACTIVE : CONSENT_STATUS_LABELS.REVOKED}
+                      />
+                    </div>
+                    <p className="break-all font-mono text-[11px] text-slate-500">Token: {consent.consentToken}</p>
                   </div>
                   {consent.active && (
                     <button
                       type="button"
                       onClick={() => handleRevokeConsent(consent.id)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 font-semibold text-white hover:bg-red-700"
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 font-semibold text-white transition hover:bg-red-700"
                     >
                       <ShieldOff className="h-3.5 w-3.5" /> Revoke Now
                     </button>
