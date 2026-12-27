@@ -126,12 +126,12 @@ Create the database in PostgreSQL using `psql` or pgAdmin 4:
 CREATE DATABASE aicte_apaar;
 ```
 
-Update `spring.datasource.username` and `spring.datasource.password` in `backend/src/main/resources/application.properties` to match your local PostgreSQL credentials:
+Provide your local PostgreSQL password via the `DB_PASSWORD` environment variable (do **not** commit real passwords into `backend/src/main/resources/application.properties`):
 
 ```properties
 spring.datasource.url=jdbc:postgresql://localhost:5432/aicte_apaar
 spring.datasource.username=postgres
-spring.datasource.password=<your-postgres-password>
+spring.datasource.password=${DB_PASSWORD:}
 ```
 
 > **Note:** Hibernate (`spring.jpa.hibernate.ddl-auto=update`) automatically creates and updates all tables on startup—no Flyway or Docker setup is needed.
@@ -141,7 +141,7 @@ spring.datasource.password=<your-postgres-password>
 ```bash
 cd backend
 mvn test
-mvn spring-boot:run
+DB_PASSWORD=<your-postgres-password> mvn spring-boot:run
 ```
 
 - **Backend API:** `http://localhost:8080`
@@ -204,3 +204,17 @@ The JUnit 5 + Mockito + Spring MockMvc test suite (**35 tests across 10 test cla
 cd backend
 mvn test
 ```
+
+---
+
+## Documentation
+
+- [Contributing Guide](CONTRIBUTING.md) — branch/PR workflow, commit conventions, and checks
+- [Configuration & Environment Variables](docs/CONFIGURATION.md) — backend/frontend env vars including `DB_PASSWORD`
+- [Architecture Overview](docs/ARCHITECTURE.md) — modular monolith diagram and module breakdown
+- [6-Rule Validation Reference](docs/VALIDATION_RULES.md) — deterministic and fuzzy validation thresholds
+- [API Reference](docs/API_REFERENCE.md) — endpoint list by module and role
+- [Security & DPDP Privacy Overview](docs/SECURITY_AND_PRIVACY.md) — RBAC, MFA, encryption, audit chain, and consent
+- [Demo Walkthrough Guide](docs/DEMO_GUIDE.md) — step-by-step tour of seeded demo accounts and flows
+- [Frontend Setup Guide](frontend/README.md) — Vite dev server, API proxy, and `src/` layout
+- [Backend Test Report](backend/BACKEND_TEST_REPORT.md) — test suite breakdown (35 tests across 10 classes)

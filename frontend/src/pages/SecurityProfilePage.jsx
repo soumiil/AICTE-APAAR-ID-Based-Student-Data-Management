@@ -1,8 +1,35 @@
-import { Shield, KeyRound, Lock, Fingerprint } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Shield, KeyRound, Lock, Fingerprint, Copy, Check } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export default function SecurityProfilePage() {
   const { user } = useAuth();
+  const [copiedField, setCopiedField] = useState(null);
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopy = async (field, value) => {
+    if (!value || !navigator.clipboard?.writeText) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopiedField(field);
+      if (timerRef.current) {
+        window.clearTimeout(timerRef.current);
+      }
+      timerRef.current = window.setTimeout(() => setCopiedField(null), 1500);
+    } catch {
+      setCopiedField(null);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -20,9 +47,31 @@ export default function SecurityProfilePage() {
             <h2 className="text-base font-bold text-slate-900">Account & Tenant Metadata</h2>
           </div>
           <dl className="space-y-3 text-sm">
-            <div className="flex justify-between">
-              <dt className="text-slate-500">User ID</dt>
-              <dd className="font-mono text-xs text-slate-800">{user?.id}</dd>
+            <div className="flex items-start justify-between gap-3">
+              <dt className="shrink-0 text-slate-500">User ID</dt>
+              <dd className="flex min-w-0 items-center gap-2 text-right">
+                <span className="break-all font-mono text-xs text-slate-800">{user?.id}</span>
+                {user?.id && (
+                  <button
+                    type="button"
+                    onClick={() => handleCopy('userId', user.id)}
+                    aria-label="Copy User ID"
+                    className="inline-flex shrink-0 items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    {copiedField === 'userId' ? (
+                      <>
+                        <Check className="h-3 w-3 text-emerald-600" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        Copy
+                      </>
+                    )}
+                  </button>
+                )}
+              </dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-slate-500">Full Name</dt>
@@ -48,10 +97,32 @@ export default function SecurityProfilePage() {
                 {user?.role}
               </dd>
             </div>
-            <div className="flex justify-between">
-              <dt className="text-slate-500">Institution Tenant ID</dt>
-              <dd className="font-mono text-xs text-slate-800">
-                {user?.institutionId || 'N/A'}
+            <div className="flex items-start justify-between gap-3">
+              <dt className="shrink-0 text-slate-500">Institution Tenant ID</dt>
+              <dd className="flex min-w-0 items-center gap-2 text-right">
+                <span className="break-all font-mono text-xs text-slate-800">
+                  {user?.institutionId || 'N/A'}
+                </span>
+                {user?.institutionId && (
+                  <button
+                    type="button"
+                    onClick={() => handleCopy('institutionId', user.institutionId)}
+                    aria-label="Copy Institution Tenant ID"
+                    className="inline-flex shrink-0 items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                  >
+                    {copiedField === 'institutionId' ? (
+                      <>
+                        <Check className="h-3 w-3 text-emerald-600" />
+                        Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3 w-3" />
+                        Copy
+                      </>
+                    )}
+                  </button>
+                )}
               </dd>
             </div>
           </dl>
