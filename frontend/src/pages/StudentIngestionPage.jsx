@@ -70,13 +70,18 @@ export default function StudentIngestionPage() {
   const [erpResult, setErpResult] = useState(null);
 
   useEffect(() => {
-    institutionApi.listInstitutions().then((response) => {
-      const list = response.data || [];
-      setInstitutions(list);
-      if (!selectedInstId && list.length > 0) {
-        setSelectedInstId(user?.institutionId || list[0].id);
-      }
-    });
+    institutionApi
+      .listInstitutions()
+      .then((response) => {
+        const list = response.data || [];
+        setInstitutions(list);
+        if (!selectedInstId && list.length > 0) {
+          setSelectedInstId(user?.institutionId || list[0].id);
+        }
+      })
+      .catch((requestError) => {
+        setError(requestError.response?.data?.message || 'Failed to load institutions');
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -90,9 +95,13 @@ export default function StudentIngestionPage() {
       ]);
       const progList = programsResponse.data || [];
       setPrograms(progList);
-      if (progList.length > 0 && !manualForm.programId) {
-        setManualForm((previous) => ({ ...previous, programId: progList[0].id }));
-      }
+      setManualForm((previous) => {
+        const exists = progList.some((program) => program.id === previous.programId);
+        return {
+          ...previous,
+          programId: exists ? previous.programId : progList[0]?.id || '',
+        };
+      });
       setBatches(batchesResponse.data || []);
       setStudents(studentsResponse.data || []);
     } catch (requestError) {
