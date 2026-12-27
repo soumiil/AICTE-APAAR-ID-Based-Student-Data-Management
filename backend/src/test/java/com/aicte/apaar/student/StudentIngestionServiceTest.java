@@ -23,6 +23,7 @@ import com.aicte.apaar.student.repository.UploadBatchJobRepository;
 import com.aicte.apaar.student.service.StudentIngestionService;
 import com.aicte.apaar.validation.service.BatchErrorReportService;
 import com.aicte.apaar.validation.service.ValidationEngine;
+import com.aicte.apaar.verification.service.CredentialService;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -51,6 +52,7 @@ class StudentIngestionServiceTest {
     @Mock private InstitutionRepository institutionRepository;
     @Mock private ProgramRepository programRepository;
     @Mock private ProgramQuotaRepository programQuotaRepository;
+    @Mock private CredentialService credentialService;
 
     private AuditLogService auditLogService;
     private BlindIndexService blindIndexService;
@@ -84,7 +86,7 @@ class StudentIngestionServiceTest {
         ingestionService = new StudentIngestionService(
                 studentRecordRepository, uploadBatchJobRepository, uploadBatchErrorRepository,
                 institutionRepository, programRepository, programQuotaRepository,
-                validationEngine, blindIndexService, auditLogService);
+                validationEngine, blindIndexService, credentialService, auditLogService);
         errorReportService = new BatchErrorReportService();
 
         instId = UUID.randomUUID();

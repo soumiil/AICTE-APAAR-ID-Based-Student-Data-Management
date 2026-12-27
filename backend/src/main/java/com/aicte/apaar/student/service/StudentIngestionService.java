@@ -24,6 +24,7 @@ import com.aicte.apaar.validation.dto.StudentValidationCandidate;
 import com.aicte.apaar.validation.dto.ValidationResult;
 import com.aicte.apaar.validation.dto.ValidationViolation;
 import com.aicte.apaar.validation.service.ValidationEngine;
+import com.aicte.apaar.verification.service.CredentialService;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
@@ -53,6 +54,7 @@ public class StudentIngestionService {
     private final ProgramQuotaRepository programQuotaRepository;
     private final ValidationEngine validationEngine;
     private final BlindIndexService blindIndexService;
+    private final CredentialService credentialService;
     private final AuditLogService auditLogService;
 
     @Transactional
@@ -155,6 +157,11 @@ public class StudentIngestionService {
         if (existing.getEnrollmentStatus() == EnrollmentStatus.VERIFIED) {
             return toResponse(existing, List.of());
         }
+        if (existing.getEnrollmentStatus() != EnrollmentStatus.PENDING_INSTITUTION_APPROVAL
+                && existing.getEnrollmentStatus() != EnrollmentStatus.QUARANTINED) {
+            throw new BadRequestException(
+                    "Cannot approve student record in status " + existing.getEnrollmentStatus());
+        }
 
         StudentValidationCandidate candidate = StudentValidationCandidate.builder()
                 .existingStudentId(existing.getId())
@@ -217,12 +224,23 @@ public class StudentIngestionService {
     @Transactional
     public StudentRecordResponse rejectStudent(UUID studentId, String reason, UserPrincipal actor) {
         StudentRecord existing = getAuthorizedRecord(studentId, actor);
-        if (existing.getEnrollmentStatus() == EnrollmentStatus.VERIFIED) {
+        if (existing.getEnrollmentStatus() == EnrollmentStatus.TRANSFERRED
+                || existing.getEnrollmentStatus() == EnrollmentStatus.DROPPED_OUT) {
+            throw new BadRequestException(
+                    "Cannot reject student record already marked as " + existing.getEnrollmentStatus());
+        }
+        boolean wasVerified = existing.getEnrollmentStatus() == EnrollmentStatus.VERIFIED;
+        if (wasVerified) {
             programQuotaRepository.decrementFilledSeats(existing.getProgramId(), existing.getQuotaType());
         }
         existing.setEnrollmentStatus(EnrollmentStatus.REJECTED);
         existing.setValidationSummary(reason != null && !reason.isBlank() ? reason : "Rejected by Institution Administration");
         StudentRecord saved = studentRecordRepository.save(existing);
+
+        if (wasVerified) {
+            credentialService.revokeCredentialsForStudentRecord(
+                    saved.getId(), "Enrollment rejected: " + saved.getValidationSummary(), actor);
+        }
 
         auditLogService.record(
                 actor != null ? actor.getId() : null,
@@ -243,15 +261,50 @@ public class StudentIngestionService {
             EnrollmentStatus targetStatus,
             UserPrincipal actor
     ) {
+        return updateLifecycleStatus(studentId, targetStatus, null, null, actor);
+    }
+
+    @Transactional
+    public StudentRecordResponse updateLifecycleStatus(
+            UUID studentId,
+            EnrollmentStatus targetStatus,
+            String reason,
+            UUID targetInstitutionId,
+            UserPrincipal actor
+    ) {
         if (targetStatus != EnrollmentStatus.TRANSFERRED && targetStatus != EnrollmentStatus.DROPPED_OUT) {
             throw new BadRequestException("Only TRANSFERRED or DROPPED_OUT lifecycle transitions are supported here");
         }
         StudentRecord existing = getAuthorizedRecord(studentId, actor);
-        if (existing.getEnrollmentStatus() == EnrollmentStatus.VERIFIED) {
-            programQuotaRepository.decrementFilledSeats(existing.getProgramId(), existing.getQuotaType());
+        if (existing.getEnrollmentStatus() != EnrollmentStatus.VERIFIED) {
+            throw new BadRequestException(
+                    "Only VERIFIED student records can transition to " + targetStatus
+                            + " (current status: " + existing.getEnrollmentStatus() + ")");
         }
+
+        String targetInstitutionNote = "";
+        if (targetInstitutionId != null) {
+            if (targetStatus != EnrollmentStatus.TRANSFERRED) {
+                throw new BadRequestException("targetInstitutionId is only valid for TRANSFERRED status");
+            }
+            if (targetInstitutionId.equals(existing.getInstitutionId())) {
+                throw new BadRequestException("Target transfer institution must differ from current institution");
+            }
+            Institution targetInst = institutionRepository.findById(targetInstitutionId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Target institution not found: " + targetInstitutionId));
+            targetInstitutionNote = " to " + targetInst.getName() + " (" + targetInst.getId() + ")";
+        }
+
+        programQuotaRepository.decrementFilledSeats(existing.getProgramId(), existing.getQuotaType());
         existing.setEnrollmentStatus(targetStatus);
+
+        String cleanReason = (reason != null && !reason.isBlank()) ? reason.trim() : null;
+        String summary = "Lifecycle transitioned to " + targetStatus + targetInstitutionNote
+                + (cleanReason != null ? " | Reason: " + cleanReason : "");
+        existing.setValidationSummary(summary);
         StudentRecord saved = studentRecordRepository.save(existing);
+
+        credentialService.revokeCredentialsForStudentRecord(saved.getId(), summary, actor);
 
         auditLogService.record(
                 actor != null ? actor.getId() : null,
@@ -261,7 +314,7 @@ public class StudentIngestionService {
                 "STUDENT_STATUS_" + targetStatus.name(),
                 "STUDENT_RECORD",
                 saved.getId().toString(),
-                "Updated student enrollment status to " + targetStatus
+                summary
         );
         return toResponse(saved, List.of());
     }
