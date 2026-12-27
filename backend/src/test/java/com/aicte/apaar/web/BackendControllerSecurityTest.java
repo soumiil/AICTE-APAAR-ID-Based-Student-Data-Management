@@ -200,13 +200,14 @@ class BackendControllerSecurityTest {
         VerificationPortalService verificationPortalService(
                 VerifiableCredentialRepository credentialRepository,
                 StudentConsentRepository consentRepository,
+                StudentRecordRepository studentRecordRepository,
                 BlindIndexService blindIndexService,
                 RsaKeyProvider rsaKeyProvider,
                 VerificationCache verificationCache,
                 AuditLogService auditLogService
         ) {
             return new VerificationPortalService(credentialRepository, consentRepository,
-                    blindIndexService, rsaKeyProvider, verificationCache, auditLogService);
+                    studentRecordRepository, blindIndexService, rsaKeyProvider, verificationCache, auditLogService);
         }
 
         @Bean

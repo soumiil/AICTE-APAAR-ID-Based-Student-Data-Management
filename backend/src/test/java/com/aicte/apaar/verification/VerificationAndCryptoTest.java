@@ -75,7 +75,7 @@ class VerificationAndCryptoTest {
                 credentialRepository, consentRepository, studentRecordRepository, institutionRepository,
                 programRepository, rsaKeyProvider, verificationCache, auditLogService);
         verificationPortalService = new VerificationPortalService(
-                credentialRepository, consentRepository, blindIndexService,
+                credentialRepository, consentRepository, studentRecordRepository, blindIndexService,
                 rsaKeyProvider, verificationCache, auditLogService);
     }
 
