@@ -71,8 +71,16 @@ public class CredentialService {
 
         Optional<VerifiableCredential> existingOpt = credentialRepository
                 .findFirstByStudentRecordIdAndRevokedFalseOrderByIssuedAtDesc(studentRecordId);
-        if (existingOpt.isPresent() && existingOpt.get().getExpiresAt().isAfter(Instant.now())) {
-            return toResponse(existingOpt.get());
+        if (existingOpt.isPresent()) {
+            VerifiableCredential existing = existingOpt.get();
+            boolean unexpired = existing.getExpiresAt().isAfter(Instant.now());
+            if (unexpired && isSignatureValid(existing.getJwsToken())) {
+                return toResponse(existing);
+            }
+            if (unexpired) {
+                existing.setRevoked(true);
+                credentialRepository.save(existing);
+            }
         }
 
         Institution institution = institutionRepository.findById(record.getInstitutionId())
@@ -278,6 +286,17 @@ public class CredentialService {
             return record;
         }
         throw new UnauthorizedException("Role not permitted to issue or download student credentials");
+    }
+
+    private boolean isSignatureValid(String jwsToken) {
+        if (jwsToken == null || jwsToken.isBlank()) {
+            return false;
+        }
+        try {
+            return SignedJWT.parse(jwsToken).verify(rsaKeyProvider.getVerifier());
+        } catch (Exception ex) {
+            return false;
+        }
     }
 
     private CredentialResponse toResponse(VerifiableCredential vc) {

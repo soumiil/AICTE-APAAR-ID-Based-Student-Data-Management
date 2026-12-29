@@ -176,6 +176,11 @@ class ConsentAndVerificationExtrasTest {
                         .credentialHash("abc123def456").jwsToken("header.payload.sig")
                         .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(3600))
                         .revoked(false).build()));
+        when(credentialRepository.save(any(VerifiableCredential.class))).thenAnswer(inv -> {
+            VerifiableCredential vc = inv.getArgument(0);
+            if (vc.getId() == null) vc.setId(UUID.randomUUID());
+            return vc;
+        });
 
         byte[] qrPng = credentialService.generateQrCodePng(studentId, null);
         assertTrue(qrPng.length > 50);

@@ -175,7 +175,7 @@ export default function VerificationPortalPage() {
                 Latency: {result.responseTimeMs} ms
               </span>
               <span className="rounded-md bg-white/10 px-2.5 py-1 font-semibold text-slate-200 ring-1 ring-white/15">
-                {result.cacheHit ? 'CACHE HIT' : 'DB + RS256 VERIFIED'}
+                {result.cacheHit ? 'CACHE HIT' : result.jwsSignatureValid ? 'DB + RS256 VERIFIED' : 'DB CHECKED'}
               </span>
             </div>
           </div>
