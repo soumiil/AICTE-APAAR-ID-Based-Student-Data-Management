@@ -13,10 +13,6 @@ public interface StudentConsentRepository extends JpaRepository<StudentConsent, 
 
     List<StudentConsent> findByStudentRecordIdOrderByGrantedAtDesc(UUID studentRecordId);
 
-    List<StudentConsent> findByStudentRecordIdAndActiveTrueOrderByGrantedAtDesc(UUID studentRecordId);
-
-    List<StudentConsent> findByApaarIdBlindIndexOrderByGrantedAtDesc(String apaarIdBlindIndex);
-
     List<StudentConsent> findByApaarIdBlindIndexAndActiveTrueOrderByGrantedAtDesc(String apaarIdBlindIndex);
 
     Optional<StudentConsent> findByConsentTokenAndActiveTrue(String consentToken);

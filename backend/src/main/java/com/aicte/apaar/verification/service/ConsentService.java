@@ -19,10 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -128,46 +125,20 @@ public class ConsentService {
 
     @Transactional(readOnly = true)
     public List<StudentConsent> listConsentsForUser(UserPrincipal actor) {
-        Map<UUID, StudentConsent> merged = new LinkedHashMap<>();
-        for (StudentConsent c : consentRepository.findByStudentUserIdOrderByGrantedAtDesc(actor.getId())) {
-            merged.put(c.getId(), c);
-        }
         if (actor.getApaarId() != null && !actor.getApaarId().isBlank()) {
             String blind = blindIndexService.computeApaarIndex(actor.getApaarId());
-            for (StudentConsent c : consentRepository.findByApaarIdBlindIndexOrderByGrantedAtDesc(blind)) {
-                merged.putIfAbsent(c.getId(), c);
+            List<StudentConsent> byApaar = consentRepository.findByApaarIdBlindIndexAndActiveTrueOrderByGrantedAtDesc(blind);
+            List<StudentConsent> byUser = consentRepository.findByStudentUserIdOrderByGrantedAtDesc(actor.getId());
+            if (!byUser.isEmpty()) {
+                return byUser;
             }
+            return byApaar;
         }
-        return merged.values().stream()
-                .sorted(Comparator.comparing(StudentConsent::getGrantedAt).reversed())
-                .toList();
+        return consentRepository.findByStudentUserIdOrderByGrantedAtDesc(actor.getId());
     }
 
     @Transactional(readOnly = true)
     public List<StudentConsent> listConsentsForStudentRecord(UUID studentRecordId) {
-        return listConsentsForStudentRecord(studentRecordId, null);
-    }
-
-    @Transactional(readOnly = true)
-    public List<StudentConsent> listConsentsForStudentRecord(UUID studentRecordId, UserPrincipal actor) {
-        if (actor != null && actor.getRole() != Role.SUPER_ADMIN) {
-            StudentRecord record = studentRecordRepository.findById(studentRecordId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Student record not found: " + studentRecordId));
-            if (actor.getRole() == Role.COLLEGE_ADMINISTRATION) {
-                if (!record.getInstitutionId().equals(actor.getInstitutionId())) {
-                    throw new UnauthorizedException("Cannot access consents for another institution's student");
-                }
-            } else if (actor.getRole() == Role.STUDENT) {
-                boolean ownsByUser = actor.getId().equals(record.getSubmittedByUserId());
-                boolean ownsByApaar = actor.getApaarId() != null
-                        && actor.getApaarId().trim().equals(record.getApaarId().trim());
-                if (!ownsByUser && !ownsByApaar) {
-                    throw new UnauthorizedException("Students can only view consents for their own record");
-                }
-            } else {
-                throw new UnauthorizedException("Role not permitted to view student consent records");
-            }
-        }
         return consentRepository.findByStudentRecordIdOrderByGrantedAtDesc(studentRecordId);
     }
 }

@@ -14,9 +14,7 @@ import com.aicte.apaar.student.entity.EnrollmentStatus;
 import com.aicte.apaar.student.entity.StudentRecord;
 import com.aicte.apaar.student.repository.StudentRecordRepository;
 import com.aicte.apaar.verification.dto.CredentialResponse;
-import com.aicte.apaar.verification.entity.StudentConsent;
 import com.aicte.apaar.verification.entity.VerifiableCredential;
-import com.aicte.apaar.verification.repository.StudentConsentRepository;
 import com.aicte.apaar.verification.repository.VerifiableCredentialRepository;
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.client.j2se.MatrixToImageWriter;
@@ -50,7 +48,6 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.HexFormat;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -59,12 +56,10 @@ import java.util.UUID;
 public class CredentialService {
 
     private final VerifiableCredentialRepository credentialRepository;
-    private final StudentConsentRepository consentRepository;
     private final StudentRecordRepository studentRecordRepository;
     private final InstitutionRepository institutionRepository;
     private final ProgramRepository programRepository;
     private final RsaKeyProvider rsaKeyProvider;
-    private final VerificationCache verificationCache;
     private final AuditLogService auditLogService;
 
     @Transactional
@@ -95,7 +90,6 @@ public class CredentialService {
                     .issueTime(Date.from(now))
                     .expirationTime(Date.from(expiresAt))
                     .jwtID(UUID.randomUUID().toString())
-                    .claim("studentRecordId", record.getId().toString())
                     .claim("apaarId", record.getApaarId())
                     .claim("rollNumber", record.getRollNumber() != null ? record.getRollNumber() : "N/A")
                     .claim("fullName", record.getFullName())
@@ -129,8 +123,6 @@ public class CredentialService {
                     .revoked(false)
                     .build());
 
-            verificationCache.invalidateAll();
-
             auditLogService.record(
                     actor != null ? actor.getId() : null,
                     actor != null ? actor.getEmail() : "SYSTEM",
@@ -146,53 +138,6 @@ public class CredentialService {
         } catch (Exception ex) {
             throw new IllegalStateException("Failed to sign JWS verifiable credential", ex);
         }
-    }
-
-    /**
-     * Revokes all active RS256 JWS credentials and DPDP consents tied to a student enrollment record
-     * (e.g., when a student is marked TRANSFERRED, DROPPED_OUT, or REJECTED) and clears verification cache.
-     */
-    @Transactional
-    public int revokeCredentialsForStudentRecord(UUID studentRecordId, String reason, UserPrincipal actor) {
-        List<VerifiableCredential> activeCreds = credentialRepository.findByStudentRecordIdAndRevokedFalse(studentRecordId);
-        for (VerifiableCredential vc : activeCreds) {
-            vc.setRevoked(true);
-        }
-        if (!activeCreds.isEmpty()) {
-            credentialRepository.saveAll(activeCreds);
-        }
-
-        List<StudentConsent> activeConsents = consentRepository.findByStudentRecordIdAndActiveTrueOrderByGrantedAtDesc(studentRecordId);
-        Instant now = Instant.now();
-        for (StudentConsent consent : activeConsents) {
-            consent.setActive(false);
-            consent.setRevokedAt(now);
-        }
-        if (!activeConsents.isEmpty()) {
-            consentRepository.saveAll(activeConsents);
-        }
-
-        verificationCache.invalidateAll();
-
-        if (!activeCreds.isEmpty() || !activeConsents.isEmpty()) {
-            UUID instId = studentRecordRepository.findById(studentRecordId)
-                    .map(StudentRecord::getInstitutionId)
-                    .orElse(actor != null ? actor.getInstitutionId() : null);
-            auditLogService.record(
-                    actor != null ? actor.getId() : null,
-                    actor != null ? actor.getEmail() : "SYSTEM",
-                    actor != null ? actor.getRole().name() : "SYSTEM",
-                    instId,
-                    "VERIFIABLE_CREDENTIAL_REVOKED",
-                    "STUDENT_RECORD",
-                    studentRecordId.toString(),
-                    String.format("Revoked %d JWS credential(s) and %d DPDP consent(s): %s",
-                            activeCreds.size(), activeConsents.size(),
-                            (reason != null && !reason.isBlank()) ? reason : "Enrollment lifecycle change")
-            );
-        }
-
-        return activeCreds.size();
     }
 
     @Transactional

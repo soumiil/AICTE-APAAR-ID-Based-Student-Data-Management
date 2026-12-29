@@ -43,7 +43,6 @@ import com.aicte.apaar.verification.entity.StudentConsent;
 import com.aicte.apaar.verification.entity.VerifiableCredential;
 import com.aicte.apaar.verification.repository.StudentConsentRepository;
 import com.aicte.apaar.verification.repository.VerifiableCredentialRepository;
-import com.aicte.apaar.verification.service.CredentialService;
 import com.aicte.apaar.verification.service.RsaKeyProvider;
 import com.aicte.apaar.verification.service.VerificationCache;
 import com.aicte.apaar.verification.service.VerificationPortalService;
@@ -164,21 +163,6 @@ class BackendControllerSecurityTest {
         }
 
         @Bean
-        CredentialService credentialService(
-                VerifiableCredentialRepository credentialRepository,
-                StudentConsentRepository consentRepository,
-                StudentRecordRepository studentRecordRepository,
-                InstitutionRepository institutionRepository,
-                ProgramRepository programRepository,
-                RsaKeyProvider rsaKeyProvider,
-                VerificationCache verificationCache,
-                AuditLogService auditLogService
-        ) {
-            return new CredentialService(credentialRepository, consentRepository, studentRecordRepository,
-                    institutionRepository, programRepository, rsaKeyProvider, verificationCache, auditLogService);
-        }
-
-        @Bean
         StudentIngestionService studentIngestionService(
                 StudentRecordRepository studentRecordRepository,
                 UploadBatchJobRepository uploadBatchJobRepository,
@@ -188,12 +172,11 @@ class BackendControllerSecurityTest {
                 ProgramQuotaRepository programQuotaRepository,
                 ValidationEngine validationEngine,
                 BlindIndexService blindIndexService,
-                CredentialService credentialService,
                 AuditLogService auditLogService
         ) {
             return new StudentIngestionService(studentRecordRepository, uploadBatchJobRepository,
                     uploadBatchErrorRepository, institutionRepository, programRepository,
-                    programQuotaRepository, validationEngine, blindIndexService, credentialService, auditLogService);
+                    programQuotaRepository, validationEngine, blindIndexService, auditLogService);
         }
 
         @Bean
@@ -217,14 +200,13 @@ class BackendControllerSecurityTest {
         VerificationPortalService verificationPortalService(
                 VerifiableCredentialRepository credentialRepository,
                 StudentConsentRepository consentRepository,
-                StudentRecordRepository studentRecordRepository,
                 BlindIndexService blindIndexService,
                 RsaKeyProvider rsaKeyProvider,
                 VerificationCache verificationCache,
                 AuditLogService auditLogService
         ) {
             return new VerificationPortalService(credentialRepository, consentRepository,
-                    studentRecordRepository, blindIndexService, rsaKeyProvider, verificationCache, auditLogService);
+                    blindIndexService, rsaKeyProvider, verificationCache, auditLogService);
         }
 
         @Bean
