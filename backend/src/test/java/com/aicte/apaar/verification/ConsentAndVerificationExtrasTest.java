@@ -20,20 +20,14 @@ import com.aicte.apaar.student.entity.StudentRecord;
 import com.aicte.apaar.student.repository.StudentRecordRepository;
 import com.aicte.apaar.verification.dto.GrantConsentRequest;
 import com.aicte.apaar.verification.dto.VerificationResultResponse;
-import com.aicte.apaar.verification.entity.PlatformSigningKey;
 import com.aicte.apaar.verification.entity.StudentConsent;
 import com.aicte.apaar.verification.entity.VerifiableCredential;
-import com.aicte.apaar.verification.repository.PlatformSigningKeyRepository;
 import com.aicte.apaar.verification.repository.StudentConsentRepository;
 import com.aicte.apaar.verification.repository.VerifiableCredentialRepository;
 import com.aicte.apaar.verification.service.ConsentService;
 import com.aicte.apaar.verification.service.CredentialService;
 import com.aicte.apaar.verification.service.RsaKeyProvider;
 import com.aicte.apaar.verification.service.VerificationCache;
-import com.nimbusds.jose.JWSAlgorithm;
-import com.nimbusds.jose.JWSHeader;
-import com.nimbusds.jwt.JWTClaimsSet;
-import com.nimbusds.jwt.SignedJWT;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,11 +40,9 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -85,8 +77,8 @@ class ConsentAndVerificationExtrasTest {
         RsaKeyProvider rsaKeyProvider = new RsaKeyProvider();
         rsaKeyProvider.init();
         credentialService = new CredentialService(
-                credentialRepository, consentRepository, studentRecordRepository, institutionRepository,
-                programRepository, rsaKeyProvider, verificationCache, auditLogService);
+                credentialRepository, studentRecordRepository, institutionRepository,
+                programRepository, rsaKeyProvider, auditLogService);
     }
 
     @Test
@@ -234,78 +226,5 @@ class ConsentAndVerificationExtrasTest {
         AicteSyncResponse pushResp = syncService.pushEnrollmentSummary(instId, "2026-27", null);
         assertEquals("PUSH", pushResp.getDirection());
         assertEquals(40, pushResp.getVerifiedEnrollmentsPushed());
-    }
-
-    @Test
-    void rsaKeyProviderPersistsAndReloadsSameKeypairAcrossRestarts() throws Exception {
-        PlatformSigningKeyRepository keyRepo = mock(PlatformSigningKeyRepository.class);
-        AtomicReference<PlatformSigningKey> persisted = new AtomicReference<>();
-
-        when(keyRepo.findById(RsaKeyProvider.DEFAULT_KEY_ID)).thenAnswer(inv -> Optional.ofNullable(persisted.get()));
-        when(keyRepo.save(any(PlatformSigningKey.class))).thenAnswer(inv -> {
-            PlatformSigningKey saved = inv.getArgument(0);
-            persisted.set(saved);
-            return saved;
-        });
-
-        RsaKeyProvider firstBoot = new RsaKeyProvider(keyRepo);
-        firstBoot.init();
-        assertNotNull(persisted.get());
-
-        SignedJWT signed = new SignedJWT(
-                new JWSHeader.Builder(JWSAlgorithm.RS256).keyID(firstBoot.getKeyId()).build(),
-                new JWTClaimsSet.Builder().subject("100000000016").build());
-        signed.sign(firstBoot.getSigner());
-
-        // Simulate restart/redeploy loading from PostgreSQL
-        RsaKeyProvider secondBoot = new RsaKeyProvider(keyRepo);
-        secondBoot.init();
-
-        assertEquals(firstBoot.getPublicJwkJson(), secondBoot.getPublicJwkJson());
-        assertTrue(SignedJWT.parse(signed.serialize()).verify(secondBoot.getVerifier()));
-    }
-
-    @Test
-    void consentListingEnforcesTenantAndMergesAcrossTransfers() {
-        UUID instA = UUID.randomUUID();
-        UUID instB = UUID.randomUUID();
-        UUID recordA = UUID.randomUUID();
-        UUID recordB = UUID.randomUUID();
-        UUID userId = UUID.randomUUID();
-        String apaar = "100000000016";
-        String blind = blindIndexService.computeApaarIndex(apaar);
-
-        StudentRecord studentRecordA = StudentRecord.builder()
-                .id(recordA).institutionId(instA).apaarId(apaar).submittedByUserId(userId).build();
-        when(studentRecordRepository.findById(recordA)).thenReturn(Optional.of(studentRecordA));
-
-        StudentConsent consentA = StudentConsent.builder()
-                .id(UUID.randomUUID()).studentRecordId(recordA).studentUserId(userId)
-                .apaarIdBlindIndex(blind).grantedAt(Instant.now().minusSeconds(60)).active(false).build();
-        StudentConsent consentB = StudentConsent.builder()
-                .id(UUID.randomUUID()).studentRecordId(recordB).studentUserId(null)
-                .apaarIdBlindIndex(blind).grantedAt(Instant.now()).active(true).build();
-
-        when(consentRepository.findByStudentRecordIdOrderByGrantedAtDesc(recordA)).thenReturn(List.of(consentA));
-        when(consentRepository.findByStudentUserIdOrderByGrantedAtDesc(userId)).thenReturn(List.of(consentA));
-        when(consentRepository.findByApaarIdBlindIndexOrderByGrantedAtDesc(blind)).thenReturn(List.of(consentB, consentA));
-
-        UserPrincipal sameInstAdmin = new UserPrincipal(User.builder()
-                .id(UUID.randomUUID()).email("coep@aicte.org").passwordHash("x")
-                .role(Role.COLLEGE_ADMINISTRATION).institutionId(instA).active(true).build());
-        UserPrincipal otherInstAdmin = new UserPrincipal(User.builder()
-                .id(UUID.randomUUID()).email("rvce@aicte.org").passwordHash("x")
-                .role(Role.COLLEGE_ADMINISTRATION).institutionId(instB).active(true).build());
-        UserPrincipal studentOwner = new UserPrincipal(User.builder()
-                .id(userId).email("aarav@student.edu").passwordHash("x")
-                .role(Role.STUDENT).apaarId(apaar).active(true).build());
-
-        assertEquals(1, consentService.listConsentsForStudentRecord(recordA, sameInstAdmin).size());
-        assertThrows(UnauthorizedException.class, () -> consentService.listConsentsForStudentRecord(recordA, otherInstAdmin));
-
-        List<StudentConsent> merged = consentService.listConsentsForUser(studentOwner);
-        assertEquals(2, merged.size());
-        assertEquals(consentB.getId(), merged.get(0).getId());
-        assertEquals(consentA.getId(), merged.get(1).getId());
     }
 }

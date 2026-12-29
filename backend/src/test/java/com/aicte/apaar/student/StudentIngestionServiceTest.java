@@ -23,13 +23,6 @@ import com.aicte.apaar.student.repository.UploadBatchJobRepository;
 import com.aicte.apaar.student.service.StudentIngestionService;
 import com.aicte.apaar.validation.service.BatchErrorReportService;
 import com.aicte.apaar.validation.service.ValidationEngine;
-import com.aicte.apaar.verification.entity.StudentConsent;
-import com.aicte.apaar.verification.entity.VerifiableCredential;
-import com.aicte.apaar.verification.repository.StudentConsentRepository;
-import com.aicte.apaar.verification.repository.VerifiableCredentialRepository;
-import com.aicte.apaar.verification.service.CredentialService;
-import com.aicte.apaar.verification.service.RsaKeyProvider;
-import com.aicte.apaar.verification.service.VerificationCache;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
@@ -42,7 +35,6 @@ import org.springframework.mock.web.MockMultipartFile;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.*;
 
@@ -59,13 +51,9 @@ class StudentIngestionServiceTest {
     @Mock private InstitutionRepository institutionRepository;
     @Mock private ProgramRepository programRepository;
     @Mock private ProgramQuotaRepository programQuotaRepository;
-    @Mock private VerifiableCredentialRepository credentialRepository;
-    @Mock private StudentConsentRepository consentRepository;
 
     private AuditLogService auditLogService;
     private BlindIndexService blindIndexService;
-    private VerificationCache verificationCache;
-    private CredentialService credentialService;
     private StudentIngestionService ingestionService;
     private BatchErrorReportService errorReportService;
 
@@ -90,19 +78,13 @@ class StudentIngestionServiceTest {
         MockApaarVerificationService apaarService = new MockApaarVerificationService();
         apaarService.initDefaultRegistry();
         blindIndexService = new BlindIndexService();
-        verificationCache = new VerificationCache();
-        RsaKeyProvider rsaKeyProvider = new RsaKeyProvider();
-        rsaKeyProvider.init();
-        credentialService = new CredentialService(
-                credentialRepository, consentRepository, studentRecordRepository,
-                institutionRepository, programRepository, rsaKeyProvider, verificationCache, auditLogService);
         ValidationEngine validationEngine = new ValidationEngine(
                 apaarService, programRepository, programQuotaRepository, studentRecordRepository, blindIndexService);
 
         ingestionService = new StudentIngestionService(
                 studentRecordRepository, uploadBatchJobRepository, uploadBatchErrorRepository,
                 institutionRepository, programRepository, programQuotaRepository,
-                validationEngine, blindIndexService, credentialService, auditLogService);
+                validationEngine, blindIndexService, auditLogService);
         errorReportService = new BatchErrorReportService();
 
         instId = UUID.randomUUID();
@@ -210,116 +192,19 @@ class StudentIngestionServiceTest {
                 .role(Role.COLLEGE_ADMINISTRATION).institutionId(UUID.randomUUID()).active(true).build());
         assertThrows(UnauthorizedException.class, () -> ingestionService.approveStudent(recordId, otherCollegeAdmin));
 
-        VerifiableCredential activeVc = VerifiableCredential.builder()
-                .id(UUID.randomUUID()).studentRecordId(recordId).revoked(false).build();
-        when(credentialRepository.findByStudentRecordIdAndRevokedFalse(recordId)).thenReturn(List.of(activeVc));
-        when(consentRepository.findByStudentRecordIdAndActiveTrueOrderByGrantedAtDesc(recordId)).thenReturn(List.of());
-
-        // Lifecycle transition releases quota seat and revokes JWS credential
+        // Lifecycle transition releases quota seat
         assertThrows(BadRequestException.class,
                 () -> ingestionService.updateLifecycleStatus(recordId, EnrollmentStatus.VERIFIED, collegeAdmin));
         StudentRecordResponse transferred = ingestionService.updateLifecycleStatus(
                 recordId, EnrollmentStatus.TRANSFERRED, collegeAdmin);
         assertEquals(EnrollmentStatus.TRANSFERRED, transferred.getEnrollmentStatus());
-        assertTrue(activeVc.isRevoked());
         verify(programQuotaRepository, times(1)).decrementFilledSeats(programId, QuotaType.GENERAL);
-        verify(credentialRepository, times(1)).saveAll(any());
 
-        // Rejecting a VERIFIED student also decrements filled seats and revokes JWS credential
+        // Rejecting a VERIFIED student also decrements filled seats
         pending.setEnrollmentStatus(EnrollmentStatus.VERIFIED);
-        activeVc.setRevoked(false);
         StudentRecordResponse rejected = ingestionService.rejectStudent(recordId, "Document mismatch", collegeAdmin);
         assertEquals(EnrollmentStatus.REJECTED, rejected.getEnrollmentStatus());
-        assertTrue(activeVc.isRevoked());
         verify(programQuotaRepository, times(2)).decrementFilledSeats(programId, QuotaType.GENERAL);
-        verify(credentialRepository, times(2)).saveAll(any());
-    }
-
-    @Test
-    void transferGuardsInvalidStatesRevokesJwsAndAllowsDestinationReEnrollment() {
-        UUID recordId = UUID.randomUUID();
-        UUID targetInstId = UUID.randomUUID();
-        UUID targetProgId = UUID.randomUUID();
-
-        StudentRecord pending = StudentRecord.builder()
-                .id(recordId).institutionId(instId).programId(programId).academicYear("2026-27")
-                .quotaType(QuotaType.GENERAL).apaarId(aaravApaar).fullName("Aarav Sharma")
-                .dateOfBirth(LocalDate.of(2005, 4, 15)).gender("MALE").domicileState("Maharashtra")
-                .nationality("INDIAN").enrollmentStatus(EnrollmentStatus.PENDING_INSTITUTION_APPROVAL)
-                .build();
-        when(studentRecordRepository.findById(recordId)).thenReturn(Optional.of(pending));
-
-        // Cannot transfer a non-VERIFIED student
-        assertThrows(BadRequestException.class,
-                () -> ingestionService.updateLifecycleStatus(recordId, EnrollmentStatus.TRANSFERRED, collegeAdmin));
-
-        // Cannot transfer to the same institution
-        pending.setEnrollmentStatus(EnrollmentStatus.VERIFIED);
-        assertThrows(BadRequestException.class,
-                () -> ingestionService.updateLifecycleStatus(recordId, EnrollmentStatus.TRANSFERRED, "Same inst", instId, collegeAdmin));
-
-        Institution targetInst = Institution.builder().id(targetInstId).aictePermanentId("1-202").name("RVCE Bengaluru").build();
-        Program targetProg = Program.builder()
-                .id(targetProgId).institutionId(targetInstId).programCode("BTECH-AIDS").programName("B.Tech AI&DS")
-                .level(ProgramLevel.UG).academicYear("2026-27").approvedIntake(60).build();
-
-        when(institutionRepository.findById(targetInstId)).thenReturn(Optional.of(targetInst));
-        when(programRepository.findById(targetProgId)).thenReturn(Optional.of(targetProg));
-        when(programQuotaRepository.findByProgramIdAndQuotaType(targetProgId, QuotaType.GENERAL))
-                .thenReturn(Optional.of(ProgramQuota.builder()
-                        .programId(targetProgId).quotaType(QuotaType.GENERAL).sanctionedSeats(60).filledSeats(0).build()));
-        when(programQuotaRepository.incrementFilledSeatsIfAvailable(targetProgId, QuotaType.GENERAL)).thenReturn(1);
-        when(studentRecordRepository.findByApaarIdBlindIndexAndAcademicYearAndEnrollmentStatusIn(any(), any(), any()))
-                .thenReturn(List.of());
-        when(studentRecordRepository.findByInstitutionIdAndProgramIdAndEnrollmentStatusIn(any(), any(), any()))
-                .thenReturn(List.of());
-
-        VerifiableCredential activeVc = VerifiableCredential.builder()
-                .id(UUID.randomUUID()).studentRecordId(recordId).revoked(false).build();
-        StudentConsent activeConsent = StudentConsent.builder()
-                .id(UUID.randomUUID()).studentRecordId(recordId).active(true).build();
-        when(credentialRepository.findByStudentRecordIdAndRevokedFalse(recordId)).thenReturn(List.of(activeVc));
-        when(consentRepository.findByStudentRecordIdAndActiveTrueOrderByGrantedAtDesc(recordId))
-                .thenReturn(List.of(activeConsent));
-
-        StudentRecordResponse transferred = ingestionService.updateLifecycleStatus(
-                recordId, EnrollmentStatus.TRANSFERRED, "Lateral transfer approved", targetInstId, collegeAdmin);
-        assertEquals(EnrollmentStatus.TRANSFERRED, transferred.getEnrollmentStatus());
-        assertTrue(transferred.getValidationSummary().contains("RVCE Bengaluru"));
-        assertTrue(transferred.getValidationSummary().contains("Lateral transfer approved"));
-        assertTrue(activeVc.isRevoked());
-        assertFalse(activeConsent.isActive());
-        assertNotNull(activeConsent.getRevokedAt());
-        verify(programQuotaRepository, times(1)).decrementFilledSeats(programId, QuotaType.GENERAL);
-
-        // Cannot re-approve, reject, or re-transfer an already TRANSFERRED record
-        assertThrows(BadRequestException.class, () -> ingestionService.approveStudent(recordId, collegeAdmin));
-        assertThrows(BadRequestException.class, () -> ingestionService.rejectStudent(recordId, "Late", collegeAdmin));
-        assertThrows(BadRequestException.class,
-                () -> ingestionService.updateLifecycleStatus(recordId, EnrollmentStatus.DROPPED_OUT, collegeAdmin));
-
-        // Re-enrollment at destination institution succeeds once prior record is TRANSFERRED (no active VERIFIED match)
-        UserPrincipal targetAdmin = new UserPrincipal(User.builder()
-                .id(UUID.randomUUID()).email("nodal@rvce.edu").passwordHash("x")
-                .role(Role.COLLEGE_ADMINISTRATION).institutionId(targetInstId).active(true).build());
-        StudentIngestionRequest reEnrollReq = StudentIngestionRequest.builder()
-                .institutionId(targetInstId)
-                .programId(targetProgId)
-                .programCode("BTECH-AIDS")
-                .academicYear("2026-27")
-                .quotaType(QuotaType.GENERAL)
-                .rollNumber("26RVCE099")
-                .apaarId(aaravApaar)
-                .fullName("Aarav Sharma")
-                .dateOfBirth(LocalDate.of(2005, 4, 15))
-                .gender("MALE")
-                .domicileState("Maharashtra")
-                .nationality("INDIAN")
-                .build();
-
-        StudentRecordResponse reEnrolled = ingestionService.ingestManual(reEnrollReq, targetAdmin);
-        assertEquals(EnrollmentStatus.VERIFIED, reEnrolled.getEnrollmentStatus());
-        assertEquals(targetInstId, reEnrolled.getInstitutionId());
     }
 
     @Test

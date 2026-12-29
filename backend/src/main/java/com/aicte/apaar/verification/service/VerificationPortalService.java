@@ -2,9 +2,6 @@ package com.aicte.apaar.verification.service;
 
 import com.aicte.apaar.audit.service.AuditLogService;
 import com.aicte.apaar.common.crypto.BlindIndexService;
-import com.aicte.apaar.student.entity.EnrollmentStatus;
-import com.aicte.apaar.student.entity.StudentRecord;
-import com.aicte.apaar.student.repository.StudentRecordRepository;
 import com.aicte.apaar.verification.dto.VerificationResultResponse;
 import com.aicte.apaar.verification.entity.StudentConsent;
 import com.aicte.apaar.verification.entity.VerifiableCredential;
@@ -32,7 +29,6 @@ public class VerificationPortalService {
 
     private final VerifiableCredentialRepository credentialRepository;
     private final StudentConsentRepository consentRepository;
-    private final StudentRecordRepository studentRecordRepository;
     private final BlindIndexService blindIndexService;
     private final RsaKeyProvider rsaKeyProvider;
     private final VerificationCache verificationCache;
@@ -69,12 +65,12 @@ public class VerificationPortalService {
         }
 
         Optional<VerifiableCredential> credOpt = resolveCredential(normalizedKey);
-        if (credOpt.isEmpty()) {
+        if (credOpt.isEmpty() || credOpt.get().isRevoked() || credOpt.get().getExpiresAt().isBefore(Instant.now())) {
             long elapsedMs = Math.max(1L, (System.nanoTime() - startNs) / 1_000_000L);
             auditLogService.record(
                     null, verifierActor != null ? verifierActor : "PUBLIC_VERIFIER", "EXTERNAL_VERIFIER",
                     null, "EXTERNAL_VERIFICATION_FAILED", "VERIFIABLE_CREDENTIAL", normalizedKey,
-                    "Credential not found"
+                    "Credential not found, expired, or revoked"
             );
             return VerificationResultResponse.builder()
                     .verified(false)
@@ -89,67 +85,6 @@ public class VerificationPortalService {
         }
 
         VerifiableCredential cred = credOpt.get();
-        if (cred.isRevoked()) {
-            long elapsedMs = Math.max(1L, (System.nanoTime() - startNs) / 1_000_000L);
-            auditLogService.record(
-                    null, verifierActor != null ? verifierActor : "PUBLIC_VERIFIER", "EXTERNAL_VERIFIER",
-                    null, "EXTERNAL_VERIFICATION_FAILED", "VERIFIABLE_CREDENTIAL", cred.getCredentialHash(),
-                    "Credential is revoked"
-            );
-            return VerificationResultResponse.builder()
-                    .verified(false)
-                    .jwsSignatureValid(false)
-                    .consentValid(false)
-                    .status("CREDENTIAL_REVOKED")
-                    .message("Verifiable credential has been revoked due to enrollment transfer, dropout, or administrative action.")
-                    .credentialHash(cred.getCredentialHash())
-                    .verifiedAt(Instant.now())
-                    .responseTimeMs(elapsedMs)
-                    .cacheHit(false)
-                    .build();
-        }
-
-        if (cred.getExpiresAt().isBefore(Instant.now())) {
-            long elapsedMs = Math.max(1L, (System.nanoTime() - startNs) / 1_000_000L);
-            auditLogService.record(
-                    null, verifierActor != null ? verifierActor : "PUBLIC_VERIFIER", "EXTERNAL_VERIFIER",
-                    null, "EXTERNAL_VERIFICATION_FAILED", "VERIFIABLE_CREDENTIAL", cred.getCredentialHash(),
-                    "Credential is expired"
-            );
-            return VerificationResultResponse.builder()
-                    .verified(false)
-                    .jwsSignatureValid(false)
-                    .consentValid(false)
-                    .status("CREDENTIAL_EXPIRED")
-                    .message("Verifiable credential has expired.")
-                    .credentialHash(cred.getCredentialHash())
-                    .verifiedAt(Instant.now())
-                    .responseTimeMs(elapsedMs)
-                    .cacheHit(false)
-                    .build();
-        }
-
-        Optional<StudentRecord> studentOpt = studentRecordRepository.findById(cred.getStudentRecordId());
-        if (studentOpt.isPresent() && studentOpt.get().getEnrollmentStatus() != EnrollmentStatus.VERIFIED) {
-            EnrollmentStatus currentStatus = studentOpt.get().getEnrollmentStatus();
-            long elapsedMs = Math.max(1L, (System.nanoTime() - startNs) / 1_000_000L);
-            auditLogService.record(
-                    null, verifierActor != null ? verifierActor : "PUBLIC_VERIFIER", "EXTERNAL_VERIFIER",
-                    studentOpt.get().getInstitutionId(), "EXTERNAL_VERIFICATION_FAILED", "VERIFIABLE_CREDENTIAL",
-                    cred.getCredentialHash(), "Blocked verification for non-VERIFIED enrollment status=" + currentStatus
-            );
-            return VerificationResultResponse.builder()
-                    .verified(false)
-                    .jwsSignatureValid(false)
-                    .consentValid(false)
-                    .status("CREDENTIAL_REVOKED")
-                    .message("Associated student enrollment status is " + currentStatus + " (must be VERIFIED).")
-                    .credentialHash(cred.getCredentialHash())
-                    .verifiedAt(Instant.now())
-                    .responseTimeMs(elapsedMs)
-                    .cacheHit(false)
-                    .build();
-        }
 
         // Check DPDP Consent
         Optional<StudentConsent> activeConsentOpt = resolveActiveConsent(cred, consentToken);
